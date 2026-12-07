@@ -1,0 +1,20 @@
+# Notes for coding agents (Claude Code, Codex etc.)
+
+- Three.js + cannon-es + Vite browser game. Dev server: `npm run dev` (http://127.0.0.1:5173), build: `npm run build`.
+- **Deploy is automatic**: every push to `main` runs `.github/workflows/deploy.yml`, which builds and publishes
+  https://yuehkongmen.github.io/game1/ (takes about a minute). Don't commit `dist/`.
+- **This repository is public.** Never add photos of real people, design sheets, or anything derived from them
+  other than the runtime assets already here. No tokens, keys or personal paths in commits.
+- **Privacy: do NOT open, read, upload or describe these image files of real people**: `public/assets/boss_avatar.png`,
+  `boss_cutout.png`, `boss_face_hd.png`, `boss_head_wrap.png`, `captain_avatar.png`. Work from code only.
+- Meshes in `public/assets/*.bin` (boss body/head/hair/hand, hero, 台積電隊長 captain) are baked offline on the owner's PC
+  (Hunyuan3D pipeline, not in this repo). Treat them as generated data: never edit by hand; new bakes are copied in.
+  Format (read by `loadSculptGeometry` in `src/animeShader.js`): u32 magic 0x4d455348, nVerts, nIdx, then per vertex
+  f32 pos×3, normal×3, uv×2, zone colour×4 (linear), then u32 indices.
+- Code map: `src/main.js` (game loop, title/end screens, hero unlock), `src/boss.js` (boss AI; `nightmare` difficulty adds
+  concurrent eye lasers + yarn-bomb volleys), `src/player.js` (movement, grapples, hold-C front camera),
+  `src/weapons.js` (weapons; captain loadout = wafer shield `type: 'shield'`), `src/captain.js` (captain mesh + shield),
+  `src/world.js` (town), `src/animeShader.js` (toon shading, mesh loader).
+- 台積電隊長 is a hidden hero: unlocked by beating the boss on 魔王降臨 (nightmare), stored in localStorage
+  `titanBoss.captainUnlocked`. While locked the title screen must not show his name or portrait.
+- Keep changes small and focused; another agent may be editing the repo.
