@@ -1,0 +1,188 @@
+<!doctype html>
+<html lang="zh-Hant">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>進擊吧！討伐針織大魔王 — 3D 物理立體機動動作遊戲</title>
+    <script type="module" crossorigin src="./assets/index-Dpm90Sq-.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-D7oXON2E.css">
+  </head>
+  <body>
+    <canvas id="game-canvas"></canvas>
+
+    <!-- High-Speed Anime Wind Lines & Damage Vignette -->
+    <div id="speed-lines"></div>
+    <div id="damage-vignette"></div>
+
+    <!-- 3D-to-2D Floating Popups & Nape Indicator -->
+    <div id="world-overlay">
+      <div id="nape-indicator" class="hidden">
+        <div class="nape-diamond"></div>
+        <span>後頸弱點</span>
+      </div>
+    </div>
+
+    <!-- In-Game HUD -->
+    <div id="hud" class="hidden">
+      <!-- Boss Health & Stagger Bar -->
+      <div id="boss-hud">
+        <div class="boss-avatar-wrap" id="boss-avatar-wrap">
+          <img src="./assets/boss_avatar.png" alt="大魔王" />
+        </div>
+        <div class="boss-bars">
+          <div class="boss-header">
+            <span class="boss-name">大魔王・針織巨人</span>
+            <span class="boss-phase" id="boss-phase-badge">PHASE 1</span>
+            <span class="boss-hp-text" id="boss-hp-text">9500 / 9500</span>
+          </div>
+          <div class="bar-track boss-hp-track">
+            <div class="bar-fill boss-hp-fill" id="boss-hp-fill"></div>
+          </div>
+          <div class="stagger-row">
+            <span class="stagger-label">失衡倒地值</span>
+            <div class="bar-track stagger-track">
+              <div class="bar-fill stagger-fill" id="boss-stagger-fill"></div>
+            </div>
+          </div>
+          <div class="boss-alert hidden" id="boss-alert">⚠️ 警告！</div>
+        </div>
+      </div>
+
+      <!-- Dynamic ODM Crosshair -->
+      <div id="crosshair">
+        <div class="ch-ring"></div>
+        <div class="ch-dot"></div>
+        <div class="ch-label" id="ch-label"></div>
+      </div>
+
+      <!-- Bottom Left: Scout HP, Gas & Speedometer -->
+      <div id="player-hud">
+        <div class="speed-card">
+          <div class="speed-val" id="speed-val">0</div>
+          <div class="speed-meta">
+            <span>KM/H</span>
+            <span id="speed-mult">雙刃 x1.0</span>
+          </div>
+        </div>
+        <div class="vital-bars">
+          <div class="vital-row">
+            <span>生命 HP</span>
+            <span id="player-hp-text">100</span>
+          </div>
+          <div class="bar-track hp-track">
+            <div class="bar-fill hp-fill" id="player-hp-fill"></div>
+          </div>
+          <div class="vital-row">
+            <span>立體機動瓦斯</span>
+            <span id="player-gas-text">100%</span>
+          </div>
+          <div class="bar-track gas-track">
+            <div class="bar-fill gas-fill" id="player-gas-fill"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Bottom Right: 4 Weapons Hotbar -->
+      <div id="weapon-bar"></div>
+
+      <!-- Top Right Quick Tips -->
+      <div id="mini-help">
+        <div><b>右鍵 / Q / E</b> 鉤索擺盪　<b>Shift</b> 高速拉近</div>
+        <div><b>Space</b> 瓦斯噴射　<b>左鍵</b> 攻擊　<b>1-4</b> 換武器　<b>ESC</b> 暫停</div>
+      </div>
+
+      <!-- Toast Notifications -->
+      <div id="toast-area"></div>
+    </div>
+
+    <!-- Title / Start Overlay -->
+    <div id="start-screen" class="modal-backdrop">
+      <div class="title-card">
+        <div class="title-art">
+          <img src="./assets/boss_cutout.png" alt="大魔王立繪" />
+          <div class="art-badge">HEIGHT 32M</div>
+        </div>
+        <div class="title-body">
+          <div class="eyebrow">3D PHYSICS ENGINE · ATTACK ON BOSS</div>
+          <h1>進擊吧！討伐針織大魔王</h1>
+          <p class="subtitle">
+            化身 1.8 公尺調查兵團精銳，駕馭真實 3D 物理立體機動裝置在城鎮高塔間高速擺盪，
+            善用四種武器削弱腳踝讓 32 公尺巨型大魔王跪地，直取<strong>後頸弱點</strong>！
+          </p>
+
+          <div class="controls-grid">
+            <div class="ctrl-item"><kbd>WASD</kbd> 移動 / 空中轉向</div>
+            <div class="ctrl-item"><kbd>右鍵</kbd> / <kbd>Q</kbd><kbd>E</kbd> 雙鉤索抓取</div>
+            <div class="ctrl-item"><kbd>Shift</kbd> 高速瓦斯捲線</div>
+            <div class="ctrl-item"><kbd>Space</kbd> 跳躍 / 空中瓦斯噴射</div>
+            <div class="ctrl-item"><kbd>左鍵</kbd> 斬擊 / 發射武器</div>
+            <div class="ctrl-item"><kbd>1-4</kbd> / 滾輪 切換四種武器</div>
+            <div class="ctrl-item"><kbd>C</kbd> 按住看主角正面</div>
+          </div>
+
+          <div class="hero-row">
+            <label class="hero-opt">
+              <input type="radio" name="hero" value="scout" checked />
+              <span class="hero-icon">⚔️</span>
+              <span><b>調查兵團精銳</b><small>日輪雙刃・高速斬擊</small></span>
+            </label>
+            <!-- unlockable hero: name / portrait are filled in by main.js only once unlocked -->
+            <label class="hero-opt locked" id="hero-opt-captain" title="擊敗「魔王降臨」難度的大魔王即可解鎖">
+              <input type="radio" name="hero" value="captain" disabled />
+              <span class="hero-icon hero-mystery">？</span>
+              <span>
+                <b class="hero-name">？？？</b>
+                <small class="hero-desc"></small>
+                <small class="hero-lock">🔒 擊敗「魔王降臨」解鎖</small>
+              </span>
+            </label>
+          </div>
+
+          <div class="difficulty-row">
+            <label class="diff-opt">
+              <input type="radio" name="difficulty" value="normal" checked />
+              <span>標準討伐<small>HP 9,500</small></span>
+            </label>
+            <label class="diff-opt">
+              <input type="radio" name="difficulty" value="hard" />
+              <span>兵長地獄模式<small>HP 14,000</small></span>
+            </label>
+            <label class="diff-opt diff-nightmare">
+              <input type="radio" name="difficulty" value="nightmare" />
+              <span>魔王降臨<small>HP 18,000・攻擊連發</small></span>
+            </label>
+          </div>
+
+          <button id="btn-start" class="btn-primary" disabled>載入巨人模型中…</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Pause Overlay -->
+    <div id="pause-screen" class="modal-backdrop hidden">
+      <div class="end-card">
+        <h2>戰鬥暫停</h2>
+        <p>點擊下方按鈕繼續駕馭立體機動裝置</p>
+        <div class="end-actions">
+          <button id="btn-resume" class="btn-primary">繼續戰鬥</button>
+          <button id="btn-restart-pause" class="btn-secondary">重新開始</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Victory / Defeat Overlay -->
+    <div id="end-screen" class="modal-backdrop hidden">
+      <div class="end-card">
+        <div id="end-badge" class="end-badge">VICTORY</div>
+        <h2 id="end-title">大魔王討伐成功！</h2>
+        <p id="end-desc">後頸已被精準斬斷，針織巨人化作蒸氣消散！</p>
+        <div id="end-unlock" class="end-unlock hidden"></div>
+        <div class="stats-grid" id="end-stats"></div>
+        <div class="end-actions">
+          <button id="btn-restart" class="btn-primary">再戰一場</button>
+        </div>
+      </div>
+    </div>
+
+  </body>
+</html>

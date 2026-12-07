@@ -1,0 +1,18 @@
+boss_head.bin / head_scan_normal.jpg
+  Head geometry and skin-detail normal map are derived from
+  "Infinite, 3D Head Scan" by Lee Perry-Smith (Infinite Realities, www.ir-ltd.net),
+  licensed under Creative Commons Attribution 3.0 Unported (CC BY 3.0).
+  Based on a work at www.triplegangers.com. Obtained from the three.js examples
+  (github.com/mrdoob/three.js, examples/models/gltf/LeePerrySmith).
+  Modified: re-proportioned, re-meshed and fitted to the boss face photo (scripts/build_scan_head.mjs).
+
+Boss head shape (boss_head.bin / boss_hair.bin, since Dec 2026): generated locally with Tencent Hunyuan3D-2.1
+(Tencent Hunyuan 3D 2.1 Community License - check its terms before any commercial use) from boss_face_hd.png,
+a frontal portrait generated with OpenAI Codex image generation from the boss photo. Builder: scripts/build_gen_head.mjs.
+The Lee Perry-Smith scan above is only used by the older scripts/build_scan_head.mjs pipeline.
+
+台積電隊長 / TSMC Captain (captain.bin, captain_avatar.png, since Dec 2026): character design sheet and portrait generated
+with OpenAI Codex image generation from a photo supplied by the user; 3D shape generated locally with Tencent
+Hunyuan3D-2.1 (Tencent Hunyuan 3D 2.1 Community License - check its terms before any commercial use) from the
+front view, vertex colours projected from the front/back views (D:/AI3D/work/captain_bake.py). Fan-made parody hero;
+"TSMC" is a trademark of its owner and is used here only as a joke reference, no affiliation.
