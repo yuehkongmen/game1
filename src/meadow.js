@@ -256,7 +256,7 @@ function createGrassMaterial(uniforms, flower) {
 export class Meadow {
   // maskFn(x, z) -> 0..1: where grass may grow (default: the meadow ring and plaza tufts); turf: paint the turf ring;
   // night: dusk palette and fireflies regardless of the global sky
-  constructor(scene, gameWorld, { mobile = false, maskFn = null, turf = true, night = !DAYLIGHT } = {}) {
+  constructor(scene, gameWorld, { mobile = false, maskFn = null, turf = true, night = !DAYLIGHT, dense = 1 } = {}) {
     this.scene = scene;
     const S = getShared();
     const pal = night ? PALETTES.dusk : PALETTES.day;
@@ -291,7 +291,7 @@ export class Meadow {
 
     // 1) dense patch around the camera
     const patch = mobile ? 36 : 56;
-    const nearCount = mobile ? 14000 : 64000;
+    const nearCount = Math.round((mobile ? 14000 : 64000) * dense);
     this.patchSize = patch;
     this.nearUniforms = {
       ...base,
@@ -311,7 +311,7 @@ export class Meadow {
     });
 
     // 2) coarser field everywhere else (blades are wider so the far meadow still reads as full)
-    const farCount = mobile ? 8000 : 56000;
+    const farCount = Math.round((mobile ? 8000 : 56000) * dense);
     this.farUniforms = {
       ...base,
       uPatch: { value: 0 },
@@ -333,7 +333,7 @@ export class Meadow {
     });
 
     // 3) wildflowers in patches (everywhere, not wrapped)
-    const flowerCount = mobile ? 900 : 4200;
+    const flowerCount = Math.round((mobile ? 900 : 4200) * dense);
     const palette = pal.flowers.map((h) => new THREE.Color(h));
     this.flowerUniforms = {
       ...base,

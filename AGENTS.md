@@ -27,6 +27,10 @@
   off-screen), shows a pinch-back note if it zooms anyway. iPhone (no full-screen API, not home-screen): `html.swipe-fs`
   makes the page scroll a little (game layers are `position: fixed`) and `ensureRoom()` asks for one swipe up before
   start / resume so Safari folds its toolbar. `?bars=1` forces the prompt for testing.
+- Picture quality (title chips 流暢 / 標準 / 極致, localStorage `titanBoss.quality`, `?quality=low|high|ultra`): `quality` in
+  main.js sets pixel-ratio limits, MSAA, shadow map size, grass density and governor thresholds. 極致 adds `src/ultra.js`
+  (scene drawn into its own MSAA target with a depth texture, half-res GTAO with normals rebuilt from depth, sun shafts on
+  sunny maps). Headless swiftshader renders MSAA targets badly: test with `?msaa=0`.
 - 台積電隊長 is a hidden hero: unlocked by beating the boss on 魔王降臨 (nightmare), stored in localStorage
   `titanBoss.captainUnlocked`. While locked the title screen must not show his name or portrait.
 - Keep changes small and focused; another agent may be editing the repo.

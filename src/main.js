@@ -17,11 +17,12 @@ import { SpellSystem, SPELLS } from './magic.js';
 import { Meadow } from './meadow.js';
 import { TouchControls, detectTouchMode, enterFullscreen, toggleFullscreen, isStandalone } from './touch.js';
 import { Spellbook } from './spellbook.js';
-import { DAYLIGHT } from './daylight.js';
+import { DAYLIGHT, SUN_DIR, SUN_COLOR } from './daylight.js';
 import { StoryDirector, getStoryProgress } from './story.js';
 import { TaipeiWorld } from './taipei.js';
 import { TIERS } from './magic.js';
 import { setupViewport, ensureRoom } from './viewport.js';
+import { addUltraPasses } from './ultra.js';
 
 // Stage: 草原小鎮 (meadow) or 台北市 (taipei); remembered, ?map=taipei forces it. Story mode always uses the meadow.
 const MAP_KEY = 'titanBoss.map';
@@ -40,8 +41,28 @@ let touchShieldHeld = false;
 
 // Phones / tablets get on-screen controls, a lighter renderer and grapple aim assist (?touch=1 / ?touch=0 forces it)
 const touchMode = detectTouchMode();
-// ?quality=low: lighter grass field, no MSAA, 1x resolution (slow laptops / old phones)
-const lowQuality = new URLSearchParams(location.search).get('quality') === 'low';
+// Picture quality, chosen on the title (stored) or forced with ?quality=low|high|ultra
+//  low   流暢: lighter grass field, no MSAA, 1x resolution (slow laptops / old phones)
+//  high  標準: the default
+//  ultra 極致: ambient occlusion, sun shafts, 8x MSAA, 4K shadows, denser grass, sharper resolution (strong GPUs)
+const QUALITY_KEY = 'titanBoss.quality';
+const QUALITIES = ['low', 'high', 'ultra'];
+let quality = (() => {
+  const q = new URLSearchParams(location.search).get('quality');
+  if (QUALITIES.includes(q)) return q;
+  try {
+    const saved = localStorage.getItem(QUALITY_KEY);
+    if (QUALITIES.includes(saved)) return saved;
+  } catch {
+    /* private mode */
+  }
+  return 'high';
+})();
+let lowQuality = quality === 'low';
+// ?msaa=0 turns multisampling off (software-GL test runs render MSAA targets black)
+const noMSAA = new URLSearchParams(location.search).get('msaa') === '0';
+// phones get the lighter world and grass unless 極致 is picked
+const liteScene = () => lowQuality || (touchMode && quality !== 'ultra');
 if (touchMode) document.body.classList.add('touch');
 if (isStandalone()) document.body.classList.add('standalone');
 // no page zoom on phones; iPhone Safari: a swipe folds the toolbar away before battle
@@ -87,9 +108,24 @@ const toastArea = document.getElementById('toast-area');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setSize(window.innerWidth, window.innerHeight);
 // Resolution: start sharp (up to 2x on any screen) and let the frame-rate governor below step it down if needed
-const MAX_PR = lowQuality ? 1 : Math.min(window.devicePixelRatio || 1, 2);
-const MIN_PR = Math.min(MAX_PR, touchMode ? 0.85 : 1);
-let currentPR = touchMode ? Math.min(MAX_PR, 1.25) : MAX_PR;
+let MAX_PR = 1;
+let MIN_PR = 1;
+let currentPR = 1;
+function setPixelLimits() {
+  const dpr = window.devicePixelRatio || 1;
+  if (quality === 'low') {
+    MAX_PR = 1;
+  } else if (quality === 'ultra') {
+    // 極致 also supersamples plain 1x desktop screens
+    MAX_PR = Math.min(Math.max(dpr, touchMode ? 1 : 1.5), 2);
+  } else {
+    MAX_PR = Math.min(dpr, 2);
+  }
+  MIN_PR = Math.min(MAX_PR, touchMode && quality !== 'ultra' ? 0.85 : 1);
+  if (!touchMode) currentPR = MAX_PR;
+  else currentPR = Math.min(MAX_PR, quality === 'ultra' ? 1.75 : 1.25);
+}
+setPixelLimits();
 renderer.setPixelRatio(currentPR);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -104,6 +140,7 @@ const envRT = pmrem.fromScene(new RoomEnvironment(), 0.04);
 
 // Game State
 let scene, physWorld, gameWorld, vfx, boss, player, weapons, magic, meadow, composer, animeFilmPass;
+let ultraFx = null; // 極致 passes (ambient occlusion, sun shafts)
 let gameState = 'title'; // title | playing | paused | book | victory | defeat
 let activeSlot = 0; // hotbar: weapon slots first (1-4), then spells (5-9)
 let touchAttackHeld = false;
@@ -160,6 +197,9 @@ refreshHeroLock();
 // Dev-only inspection hook (stripped from production builds)
 if (import.meta.env.DEV) {
   window.__game = {
+    get quality() { return quality; },
+    get ultraFx() { return ultraFx; },
+    get pixelRatio() { return currentPR; },
     get boss() { return boss; },
     get composer() { return composer; },
     get player() { return player; },
@@ -379,7 +419,7 @@ function initBattle(difficulty = 'normal', heroType = 'scout', map = selectedMap
 
   vfx = new VFXSystem(scene);
   gameWorld = map === 'taipei'
-    ? new TaipeiWorld(scene, physWorld, { mobile: touchMode || lowQuality })
+    ? new TaipeiWorld(scene, physWorld, { mobile: liteScene() })
     : new GameWorld(scene, physWorld);
   boss = new TitanBoss(scene, physWorld, gameWorld, vfx, bossSculptGeo, difficulty);
 
@@ -428,15 +468,16 @@ function initBattle(difficulty = 'normal', heroType = 'scout', map = selectedMap
 
   // "Waking the meadow": grass, flowers and fireflies grow in around the town
   meadow = map === 'taipei'
-    ? new Meadow(scene, gameWorld, { mobile: touchMode || lowQuality, maskFn: (x, z) => gameWorld.grassMask(x, z), turf: false, night: true })
-    : new Meadow(scene, gameWorld, { mobile: touchMode || lowQuality });
+    ? new Meadow(scene, gameWorld, { mobile: liteScene(), maskFn: (x, z) => gameWorld.grassMask(x, z), turf: false, night: true })
+    : new Meadow(scene, gameWorld, { mobile: liteScene(), dense: quality === 'ultra' && !touchMode ? 1.5 : 1 });
   meadow.setPixelRatio(renderer.getPixelRatio());
   meadow.wake();
 
-  if (touchMode) {
-    // phones: half-size shadow map
+  // shadow map: phones half size, 極致 4K (2K on phones)
+  const shadowSize = quality === 'ultra' ? (touchMode ? 2048 : 4096) : touchMode ? 1024 : 0;
+  if (shadowSize) {
     scene.traverse((o) => {
-      if (o.isDirectionalLight && o.castShadow) o.shadow.mapSize.set(1024, 1024);
+      if (o.isDirectionalLight && o.castShadow) o.shadow.mapSize.set(shadowSize, shadowSize);
     });
   }
 
@@ -446,14 +487,30 @@ function initBattle(difficulty = 'normal', heroType = 'scout', map = selectedMap
 
   // Cinematic Anime Post-Processing Pipeline: Bloom + Anime Color Grade / Chromatic Impact + ACES Output
   if (composer) composer.dispose();
+  if (ultraFx) ultraFx.dispose();
+  ultraFx = null;
+  const ultra = quality === 'ultra';
   // 4x MSAA on the scene buffer: smooth edges on grass blades, rooftops and wires (post passes skip the canvas AA)
+  // (極致 draws the scene into its own 8x MSAA target with depth instead)
   const sceneRT = new THREE.WebGLRenderTarget(
     Math.floor(window.innerWidth * currentPR),
     Math.floor(window.innerHeight * currentPR),
-    { type: THREE.HalfFloatType, samples: lowQuality || touchMode ? 0 : 4 }
+    { type: THREE.HalfFloatType, samples: ultra || lowQuality || touchMode || noMSAA ? 0 : 4 }
   );
   composer = new EffectComposer(renderer, sceneRT);
-  composer.addPass(new RenderPass(scene, camera));
+  if (ultra) {
+    ultraFx = addUltraPasses(composer, {
+      scene,
+      camera,
+      renderer,
+      touch: touchMode,
+      msaa: !noMSAA,
+      sunDir: night ? null : SUN_DIR,
+      sunColor: SUN_COLOR,
+    });
+  } else {
+    composer.addPass(new RenderPass(scene, camera));
+  }
   const bloomPass = !night
     ? new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.32, 0.6, 1.25)
     : new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.42, 0.55, 1.12);
@@ -516,6 +573,38 @@ mapRow.addEventListener('click', (e) => {
   if (bossSculptGeo && gameState === 'title') initBattle('normal', 'scout', selectedMap);
 });
 refreshMapUI();
+
+// Picture quality chips: the title backdrop is rebuilt at once so the difference shows straight away
+const qualityRow = document.getElementById('quality-row');
+const qualityNote = document.getElementById('quality-note');
+const QUALITY_NOTES = {
+  low: '較省電，適合較舊的手機或筆電',
+  high: '預設畫質',
+  ultra: touchMode
+    ? '環境光遮蔽・陽光光束・更細的陰影與更密的草；手機會較耗電、發熱'
+    : '環境光遮蔽・陽光光束・8× 抗鋸齒・4K 陰影・1.5 倍草地；需要較好的顯示卡',
+};
+function refreshQualityUI() {
+  for (const b of qualityRow.querySelectorAll('.map-chip')) b.classList.toggle('active', b.dataset.q === quality);
+  qualityNote.textContent = QUALITY_NOTES[quality];
+}
+qualityRow.addEventListener('click', (e) => {
+  const chip = e.target.closest('.map-chip');
+  if (!chip || chip.dataset.q === quality) return;
+  quality = chip.dataset.q;
+  lowQuality = quality === 'low';
+  try {
+    localStorage.setItem(QUALITY_KEY, quality);
+  } catch {
+    /* private mode */
+  }
+  refreshQualityUI();
+  setPixelLimits();
+  setRenderScale(currentPR);
+  perf.cooldown = 2;
+  if (bossSculptGeo && gameState === 'title') initBattle('normal', 'scout', selectedMap);
+});
+refreshQualityUI();
 
 chaptersEl.addEventListener('click', (e) => {
   const chip = e.target.closest('.chapter-chip');
@@ -1189,17 +1278,21 @@ function governResolution() {
     return;
   }
   const density = meadow ? meadow.density ?? 1 : 1;
-  if (fps < 45 && currentPR > MIN_PR + 0.01) {
+  // 極致 accepts a lower frame rate before it gives up sharpness
+  const slow = quality === 'ultra' ? 32 : 45;
+  const thin = quality === 'ultra' ? 28 : 40;
+  const fast = quality === 'ultra' ? 50 : 58;
+  if (fps < slow && currentPR > MIN_PR + 0.01) {
     setRenderScale(Math.max(MIN_PR, +(currentPR - 0.15).toFixed(2)));
     perf.cooldown = 1;
-  } else if (fps < 40 && meadow && density > 0.31) {
+  } else if (fps < thin && meadow && density > 0.31) {
     // resolution is already at its floor: thin the grass instead
     meadow.setDensity(Math.max(0.3, density * 0.7));
     perf.cooldown = 1;
-  } else if (fps > 58 && meadow && density < 0.99) {
+  } else if (fps > fast && meadow && density < 0.99) {
     meadow.setDensity(Math.min(1, density / 0.7));
     perf.cooldown = 3;
-  } else if (fps > 58 && currentPR < MAX_PR - 0.01) {
+  } else if (fps > fast && currentPR < MAX_PR - 0.01) {
     setRenderScale(Math.min(MAX_PR, +(currentPR + 0.15).toFixed(2)));
     perf.cooldown = 3;
   }

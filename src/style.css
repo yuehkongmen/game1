@@ -2466,3 +2466,9 @@ html.zoomed body.touch #touch-ui,
 html.zoomed body.touch #touch-ui * {
   pointer-events: none !important;
 }
+
+/* picture quality chips on the title (same look as the stage chips) */
+#quality-row .map-note {
+  flex-basis: 100%;
+  margin-top: -2px;
+}
