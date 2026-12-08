@@ -254,10 +254,13 @@ function createGrassMaterial(uniforms, flower) {
 }
 
 export class Meadow {
-  constructor(scene, gameWorld, { mobile = false } = {}) {
+  // maskFn(x, z) -> 0..1: where grass may grow (default: the meadow ring and plaza tufts); turf: paint the turf ring;
+  // night: dusk palette and fireflies regardless of the global sky
+  constructor(scene, gameWorld, { mobile = false, maskFn = null, turf = true, night = !DAYLIGHT } = {}) {
     this.scene = scene;
     const S = getShared();
-    const pal = DAYLIGHT ? PALETTES.day : PALETTES.dusk;
+    const pal = night ? PALETTES.dusk : PALETTES.day;
+    this.maskFn = maskFn;
     const R = gameWorld.arenaRadius - 0.6;
     this.R = R;
 
@@ -272,8 +275,8 @@ export class Meadow {
       uMaskBounds: { value: new THREE.Vector3(-this.mask.half, -this.mask.half, this.mask.half * 2) },
       uWind: { value: new THREE.Vector2(0.85, 0.35).normalize() },
       uSunDir: { value: SUN_DIR.clone() },
-      uSunCol: { value: DAYLIGHT ? SUN_COLOR.clone() : new THREE.Color(0x9fb8ff) },
-      uGlow: { value: DAYLIGHT ? 0.85 : 0.35 },
+      uSunCol: { value: night ? new THREE.Color(0x9fb8ff) : SUN_COLOR.clone() },
+      uGlow: { value: night ? 0.35 : 0.85 },
       uColA: { value: col(pal.a) },
       uColB: { value: col(pal.b) },
       uColC: { value: col(pal.c) },
@@ -284,23 +287,7 @@ export class Meadow {
     this.shared = base;
 
     // painted turf under the grass, outside the stone plaza
-    const ringGeo = new THREE.RingGeometry(35.4, R * Math.SQRT2 + 2, 96, 6);
-    const rp = ringGeo.attributes.position;
-    const ruv = ringGeo.attributes.uv;
-    for (let i = 0; i < rp.count; i++) ruv.setXY(i, rp.getX(i) / 7, rp.getY(i) / 7);
-    const turf = new THREE.Mesh(
-      ringGeo,
-      new THREE.MeshLambertMaterial({
-        map: createTurfTexture(pal),
-        polygonOffset: true,
-        polygonOffsetFactor: -2,
-        polygonOffsetUnits: -4,
-      })
-    );
-    turf.rotation.x = -Math.PI / 2;
-    turf.position.y = 0.02;
-    turf.receiveShadow = true;
-    scene.add(turf);
+    if (turf) this._buildTurf(pal, R);
 
     // 1) dense patch around the camera
     const patch = mobile ? 36 : 56;
@@ -361,11 +348,18 @@ export class Meadow {
     const fpos = new Float32Array(flyCount * 3);
     const fphase = new Float32Array(flyCount);
     for (let i = 0; i < flyCount; i++) {
-      const a = Math.random() * Math.PI * 2;
-      const r = 14 + Math.random() * (R - 14);
-      fpos[i * 3] = Math.cos(a) * r;
-      fpos[i * 3 + 1] = 0.6 + Math.random() * (DAYLIGHT ? 6 : 3.8);
-      fpos[i * 3 + 2] = Math.sin(a) * r;
+      let x = 0;
+      let z = 0;
+      for (let k = 0; k < 30; k++) {
+        const a = Math.random() * Math.PI * 2;
+        const r = 14 + Math.random() * (R - 14);
+        x = Math.cos(a) * r;
+        z = Math.sin(a) * r;
+        if (!this.maskFn || this._maskAt(x, z) > 0.5) break;
+      }
+      fpos[i * 3] = x;
+      fpos[i * 3 + 1] = 0.6 + Math.random() * (night ? 3.8 : 6);
+      fpos[i * 3 + 2] = z;
       fphase[i] = Math.random();
     }
     const fgeo = new THREE.BufferGeometry();
@@ -378,11 +372,12 @@ export class Meadow {
       uniforms: {
         uTime: base.uTime,
         uWake: base.uGrow,
-        uSize: { value: DAYLIGHT ? 14 : 30 },
+        uSize: { value: night ? 26 : 14 },
         uPixelRatio: { value: 1 },
         map: { value: S.glowTex },
-        uColor: { value: DAYLIGHT ? new THREE.Color(0xfff6d8).multiplyScalar(0.7) : new THREE.Color(0xdfff8a).multiplyScalar(1.6) },
-        uTwinkle: { value: DAYLIGHT ? 0.35 : 1.0 },
+        uColor: { value: night ? new THREE.Color(0xdfff8a).multiplyScalar(1.6) : new THREE.Color(0xfff6d8).multiplyScalar(0.7) },
+        uTwinkle: { value: night ? 1.0 : 0.35 },
+        uDrift: { value: maskFn ? 0 : 1 },
       },
       vertexShader: `
         attribute float aPhase;
@@ -391,10 +386,11 @@ export class Meadow {
         uniform float uSize;
         uniform float uPixelRatio;
         uniform float uTwinkle;
+        uniform float uDrift;
         varying float vAlpha;
         void main() {
           vec3 p = position;
-          p.x += sin(uTime * 0.55 + aPhase * 6.28) * 1.8 + uTime * 0.35;
+          p.x += sin(uTime * 0.55 + aPhase * 6.28) * 1.8 + uTime * 0.35 * uDrift;
           p.z += cos(uTime * 0.47 + aPhase * 4.1) * 1.8;
           p.x = mod(p.x + 90.0, 180.0) - 90.0;
           p.y += sin(uTime * 0.9 + aPhase * 9.0) * 0.7;
@@ -421,6 +417,26 @@ export class Meadow {
     scene.add(this.fireflies);
   }
 
+  _buildTurf(pal, R) {
+    const ringGeo = new THREE.RingGeometry(35.4, R * Math.SQRT2 + 2, 96, 6);
+    const rp = ringGeo.attributes.position;
+    const ruv = ringGeo.attributes.uv;
+    for (let i = 0; i < rp.count; i++) ruv.setXY(i, rp.getX(i) / 7, rp.getY(i) / 7);
+    const turf = new THREE.Mesh(
+      ringGeo,
+      new THREE.MeshLambertMaterial({
+        map: createTurfTexture(pal),
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -4,
+      })
+    );
+    turf.rotation.x = -Math.PI / 2;
+    turf.position.y = 0.02;
+    turf.receiveShadow = true;
+    this.scene.add(turf);
+  }
+
   // R channel: 1 = meadow, ~0.35 = sparse tufts between the plaza rings, 0 = stone / buildings / shrines
   _buildMask(gameWorld, R) {
     const N = 256;
@@ -441,7 +457,8 @@ export class Meadow {
         const r = Math.hypot(x, z);
         let v = 0;
         if (Math.abs(x) < R && Math.abs(z) < R) {
-          if (r > 35.6) v = 1;
+          if (this.maskFn) v = this.maskFn(x, z);
+          else if (r > 35.6) v = 1;
           else if (r > 13.6 && !(r > 23.4 && r < 25.8)) v = 0.35;
         }
         if (v > 0) {

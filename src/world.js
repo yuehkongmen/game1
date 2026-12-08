@@ -18,7 +18,7 @@ import {
 import { DAYLIGHT, buildPaintedDaySky, adaptWorldToDay } from './daylight.js';
 
 // Sculpted 4-Way Curved Irimoya / Hip-and-Gable Traditional Kawara Roof (upturned corner eaves & concave tile sweep!)
-function createIrimoyaRoofGeometry(width, height, depth) {
+export function createIrimoyaRoofGeometry(width, height, depth) {
   const segX = 18;
   const segZ = 18;
   const positions = [];
@@ -148,6 +148,16 @@ export class GameWorld {
       ? createWisteriaFoliageTexture()
       : createParticleSprite('petal');
 
+    this._buildStage();
+    // remember where every loose prop started, for R (reset the town)
+    for (const item of this.dynamicBodies) {
+      item.home = item.body.position.clone();
+      item.homeQ = item.body.quaternion.clone();
+    }
+  }
+
+  // the castle town in the meadow (TaipeiWorld overrides this)
+  _buildStage() {
     if (DAYLIGHT) {
       this.daySky = buildPaintedDaySky(this.scene);
     } else {
@@ -163,6 +173,21 @@ export class GameWorld {
     this._buildSculptedDynamicProps();
     this._buildWisteriaSupplyShrines();
     if (DAYLIGHT) adaptWorldToDay(this, this.scene);
+  }
+
+  // R: every knocked-over prop back where it started
+  resetDynamics(vfx) {
+    for (const item of this.dynamicBodies) {
+      if (!item.home) continue;
+      if (vfx && item.body.position.distanceTo(item.home) > 0.6) {
+        vfx.spawnHitBurst(new THREE.Vector3(item.body.position.x, item.body.position.y, item.body.position.z), 0xbfe8ff, 6);
+      }
+      item.body.position.copy(item.home);
+      item.body.quaternion.copy(item.homeQ);
+      item.body.velocity.set(0, 0, 0);
+      item.body.angularVelocity.set(0, 0, 0);
+      item.body.sleep && item.body.wakeUp();
+    }
   }
 
   _buildUfotableTwilightSkyAndMoon() {
@@ -947,13 +972,12 @@ export class GameWorld {
   }
 
   // Ornate Wisteria Corps Supply Shrines (round wooden dais + floating crystal lantern — ZERO green boxes/cones!)
-  _buildWisteriaSupplyShrines() {
-    const spots = [
-      new THREE.Vector3(24, 0, 34),
-      new THREE.Vector3(-24, 0, 34),
-      new THREE.Vector3(34, 0, -24),
-      new THREE.Vector3(-34, 0, -24),
-    ];
+  _buildWisteriaSupplyShrines(spots = [
+    new THREE.Vector3(24, 0, 34),
+    new THREE.Vector3(-24, 0, 34),
+    new THREE.Vector3(34, 0, -24),
+    new THREE.Vector3(-34, 0, -24),
+  ]) {
     const woodMat = createAnimeMaterial({ color: 0x3b241c, shadowTint: 0x1a0e12, rimStrength: 0.4 });
     const crystalMat = new THREE.MeshStandardMaterial({
       color: 0x7effcc,

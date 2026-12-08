@@ -62,6 +62,13 @@ export const SPELLS = [
   },
 ];
 
+// Spell tiers (Z / X, phones: the 階 button): more power for more mana
+export const TIERS = [
+  { name: 'Ⅰ', label: '初階', cost: 1, power: 1, size: 1 },
+  { name: 'Ⅱ', label: '中階', cost: 1.8, power: 1.6, size: 1.25 },
+  { name: 'Ⅲ', label: '高階', cost: 2.8, power: 2.3, size: 1.55 },
+];
+
 const TAP_TIME = 0.15; // held shorter than this = plain tap cast
 const CHARGE_FULL = 0.9; // seconds to a full charge
 const _v = new THREE.Vector3();
@@ -90,6 +97,15 @@ export class SpellSystem {
     this.chargeTickTimer = 0;
     this.fullChargeAnnounced = false;
     this.fizzleTimer = 0; // > 0 just after a cast failed for lack of mana (HUD flashes the bar)
+
+    this.tier = 0;
+    this.power = 1;
+    this.size = 1;
+    // 護盾: held shield bubble (F / phone button) that soaks hits for mana
+    this.shieldHeld = false;
+    this.shieldOn = false;
+    this.shieldFlash = 0;
+    this._buildShield();
 
     this.onCast = null; // (spellId, chargeLevel)
     this.onSpellImpact = null; // (kind, point, object|null): story targets (yarn balls)
@@ -143,6 +159,79 @@ export class SpellSystem {
     return SPELLS[this.current];
   }
 
+  get tierInfo() {
+    return TIERS[this.tier];
+  }
+
+  setTier(i) {
+    this.tier = Math.max(0, Math.min(TIERS.length - 1, i));
+    return TIERS[this.tier];
+  }
+
+  costOf(spell) {
+    return spell.cost * TIERS[this.tier].cost;
+  }
+
+  _buildShield() {
+    this.shieldMat = new THREE.ShaderMaterial({
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+      uniforms: { uTime: { value: 0 }, uAlpha: { value: 0 }, uFlash: { value: 0 }, uColor: { value: new THREE.Color(0x7fd8ff) } },
+      vertexShader: `
+        varying vec3 vN;
+        varying vec3 vV;
+        varying vec3 vP;
+        void main() {
+          vec4 wp = modelMatrix * vec4(position, 1.0);
+          vN = normalize(mat3(modelMatrix) * normal);
+          vV = normalize(cameraPosition - wp.xyz);
+          vP = position;
+          gl_Position = projectionMatrix * viewMatrix * wp;
+        }
+      `,
+      fragmentShader: `
+        uniform float uTime;
+        uniform float uAlpha;
+        uniform float uFlash;
+        uniform vec3 uColor;
+        varying vec3 vN;
+        varying vec3 vV;
+        varying vec3 vP;
+        void main() {
+          float fres = pow(1.0 - abs(dot(normalize(vN), vV)), 2.2);
+          // hexagon-ish cells drifting upward
+          vec2 uv = vec2(atan(vP.z, vP.x) * 3.0, vP.y * 4.0 - uTime * 0.6);
+          vec2 g = abs(fract(uv) - 0.5);
+          float cell = smoothstep(0.42, 0.5, max(g.x, g.y));
+          float a = (fres * 0.9 + cell * 0.25 + 0.04) * uAlpha + uFlash * (0.35 + fres);
+          gl_FragColor = vec4(uColor * (1.0 + uFlash * 1.5), a);
+        }
+      `,
+    });
+    this.shield = new THREE.Mesh(new THREE.SphereGeometry(1.55, 32, 20), this.shieldMat);
+    this.shield.visible = false;
+    this.scene.add(this.shield);
+  }
+
+  // Player.takeDamage runs hits through here: a raised shield soaks 85% for mana (and most of the knockback)
+  filterDamage(amount, knock) {
+    if (!this.shieldOn) return { amount, knock, blocked: false };
+    const cost = amount * 1.0;
+    const frac = Math.min(1, this.mana / Math.max(1, cost));
+    this.mana = Math.max(0, this.mana - cost);
+    this.shieldFlash = 1;
+    sound.playSparkle(0.6);
+    if (frac < 1) {
+      this.shieldOn = false; // broke
+      sound.playBeep(220);
+    }
+    const k = 1 - 0.75 * frac;
+    const scaled = knock ? { x: knock.x * k, y: knock.y * k, z: knock.z * k } : knock;
+    return { amount: amount * (1 - 0.85 * frac), knock: scaled, blocked: frac > 0.5 };
+  }
+
   get chargeLevel() {
     if (!this.charging) return 0;
     return THREE.MathUtils.clamp((this.chargeHeld - TAP_TIME) / (CHARGE_FULL - TAP_TIME), 0, 1);
@@ -175,7 +264,7 @@ export class SpellSystem {
     if (!this.active || this.player.isDead || this.charging) return false;
     const s = this.spell;
     if (this.cooldowns[this.current] > 0) return false;
-    if (this.mana < s.cost) {
+    if (this.mana < this.costOf(s)) {
       this._fizzle();
       return false;
     }
@@ -193,13 +282,17 @@ export class SpellSystem {
     this.charging = false;
     this.chargeHeld = 0;
     // a charge the mana cannot pay for shrinks to what it can
-    level = Math.max(0, Math.min(level, this.mana / s.cost - 1));
-    if (this.mana < s.cost) {
+    const base = this.costOf(s);
+    level = Math.max(0, Math.min(level, this.mana / base - 1));
+    if (this.mana < base) {
       this._fizzle();
       return;
     }
-    this.mana -= s.cost * (1 + level);
+    this.mana -= base * (1 + level);
     this.cooldowns[this.current] = s.cooldown;
+    const T = TIERS[this.tier];
+    this.power = T.power;
+    this.size = T.size;
     const aim = this._aim(camera);
     this[`_cast_${s.id}`](aim, level, camera);
     if (this.onCast) this.onCast(s.id, level);
@@ -319,9 +412,9 @@ export class SpellSystem {
 
   // ---------------- ✨ 星光飛彈 ----------------
   _cast_star(aim, level) {
-    const count = 1 + Math.round(level * 4);
+    const count = 1 + Math.round(level * 4) + this.tier;
     const targets = this._homingTargets(aim, count);
-    const dmg = count === 1 ? 170 : 140;
+    const dmg = (count === 1 ? 170 : 140) * (1 + 0.25 * this.tier);
     sound.playSparkle(1 + level * 0.25);
     for (let i = 0; i < count; i++) {
       const dir = aim.dir.clone();
@@ -340,7 +433,7 @@ export class SpellSystem {
           depthWrite: false,
         })
       );
-      sprite.scale.setScalar(1.1 + level * 0.3);
+      sprite.scale.setScalar((1.1 + level * 0.3) * this.size);
       sprite.position.copy(aim.origin);
       this.scene.add(sprite);
       this.projectiles.push({
@@ -361,7 +454,7 @@ export class SpellSystem {
 
   // ---------------- 🔥 火球術 ----------------
   _cast_fire(aim, level) {
-    const r = 0.38 + level * 0.5;
+    const r = (0.38 + level * 0.5) * this.size;
     const group = new THREE.Group();
     const core = new THREE.Mesh(
       new THREE.SphereGeometry(r, 14, 10),
@@ -388,30 +481,32 @@ export class SpellSystem {
       vel: aim.dir.clone().multiplyScalar(48 - level * 8),
       level,
       radius: r,
+      power: this.power,
+      size: this.size,
       life: 4,
     });
   }
 
   _explodeFire(p) {
     const pos = p.pos.clone();
-    const scale = 1 + p.level * 0.9;
+    const scale = (1 + p.level * 0.9) * (p.size || 1);
     sound.playExplosion(0.9 + p.level * 0.6);
     this.vfx.spawnExplosion(pos, 0xff6a2a, 1.05 * scale);
     this.gameWorld.applyExplosionImpulse(pos, 9 * scale, 26 * scale);
     this.onCameraShake(0.35 + p.level * 0.35);
     if (this.onImpact) this.onImpact(0.45 + p.level * 0.4);
-    const hit = this._closestBossPart(pos, 5 + p.level * 5);
-    if (hit) this._damage(hit.part, pos, 300 + p.level * 460, 1.6 + p.level * 1.3, p.level > 0.95 ? '巨型火球!' : '火球術!');
+    const hit = this._closestBossPart(pos, (5 + p.level * 5) * (p.size || 1));
+    if (hit) this._damage(hit.part, pos, (300 + p.level * 460) * (p.power || 1), 1.6 + p.level * 1.3, p.level > 0.95 ? '巨型火球!' : '火球術!');
     if (this.onSpellImpact) this.onSpellImpact('fire', pos, null);
   }
 
   // ---------------- ⚡ 落雷召喚 ----------------
   _cast_thunder(aim, level) {
-    const n = 1 + Math.round(level * 2);
+    const n = 1 + Math.round(level * 2) + this.tier;
     const side = new THREE.Vector3().crossVectors(aim.camDir, new THREE.Vector3(0, 1, 0)).normalize();
     for (let i = 0; i < n; i++) {
       const pt = aim.point.clone();
-      if (i > 0) pt.addScaledVector(side, (i === 1 ? -1 : 1) * 4.2);
+      if (i > 0) pt.addScaledVector(side, (i % 2 ? -1 : 1) * 4.2 * Math.ceil(i / 2));
       // telegraph: a magic circle that tightens until the bolt lands
       const ring = new THREE.Mesh(
         new THREE.RingGeometry(1.6, 2.1, 40),
@@ -428,7 +523,7 @@ export class SpellSystem {
       ring.rotation.x = -Math.PI / 2;
       this.scene.add(ring);
       const delay = 0.32 + i * 0.24;
-      this.strikes.push({ pos: pt, delay, maxDelay: delay, ring, dmg: n === 1 ? 380 : 330, obj: i === 0 ? aim.obj : null });
+      this.strikes.push({ pos: pt, delay, maxDelay: delay, ring, dmg: (n === 1 ? 380 : 330) * (1 + 0.25 * this.tier), obj: i === 0 ? aim.obj : null });
     }
     sound.playSparkle(0.75);
     this._burst(aim.origin, 0xa8dcff, 10, 7, 0.4, 0.35);
@@ -484,7 +579,8 @@ export class SpellSystem {
       const dir = aim.camDir.clone();
       if (p.isGrounded && dir.y < 0.15) dir.y = 0.15;
       dir.normalize();
-      v.set(v.x * 0.25 + dir.x * 31, v.y * 0.25 + dir.y * 31, v.z * 0.25 + dir.z * 31);
+      const sp = 31 * (1 + 0.12 * this.tier);
+      v.set(v.x * 0.25 + dir.x * sp, v.y * 0.25 + dir.y * sp, v.z * 0.25 + dir.z * sp);
       p.invulnTimer = Math.max(p.invulnTimer, 0.3);
       sound.playWhoosh(false);
       for (let i = 0; i < 14; i++) {
@@ -497,7 +593,7 @@ export class SpellSystem {
     }
     // charged: tornado updraft
     const flat = new THREE.Vector3(aim.camDir.x, 0, aim.camDir.z).normalize();
-    v.set(flat.x * 7, 24 + level * 12, flat.z * 7);
+    v.set(flat.x * 7, (24 + level * 12) * (1 + 0.12 * this.tier), flat.z * 7);
     p.isGrounded = false;
     p.invulnTimer = Math.max(p.invulnTimer, 0.5);
     sound.playWhoosh(true);
@@ -511,16 +607,16 @@ export class SpellSystem {
       this._spark(start, i % 4 === 0 ? 0xffffff : 0x8ff5cf, 0.7 + Math.random() * 0.6, vel, 0.7, -4, 0.8);
     }
     const hit = this._closestBossPart(pos, 9);
-    if (hit) this._damage(hit.part, pos.clone().add(new THREE.Vector3(0, 1, 0)), 160 + level * 140, 2.0, '龍捲氣流!');
+    if (hit) this._damage(hit.part, pos.clone().add(new THREE.Vector3(0, 1, 0)), (160 + level * 140) * this.power, 2.0, '龍捲氣流!');
   }
 
   // ---------------- 🌸 花之癒 ----------------
   _cast_bloom(aim, level) {
     const p = this.player;
     const pos = p.getPosition();
-    p.hp = Math.min(p.maxHp, p.hp + 15);
+    p.hp = Math.min(p.maxHp, p.hp + 15 * this.power);
     if (level > 0.5) {
-      this.heals.push({ rate: (30 * level) / 4, time: 4 });
+      this.heals.push({ rate: (30 * level * this.power) / 4, time: 4 });
       p.gas = p.maxGas;
     }
     sound.playHeal();
@@ -544,7 +640,27 @@ export class SpellSystem {
     }
     const p = this.player;
     if (p.isDead) this.cancel();
-    if (!this.charging) {
+    // shield: drains mana while raised, needs a little to go up
+    const wantShield = this.shieldHeld && !p.isDead;
+    if (wantShield && !this.shieldOn && this.mana > 6) this.shieldOn = true;
+    if (!wantShield) this.shieldOn = false;
+    if (this.shieldOn) {
+      this.mana -= 7 * dt;
+      if (this.mana <= 0) {
+        this.mana = 0;
+        this.shieldOn = false;
+        sound.playBeep(220);
+      }
+    }
+    const sm = this.shieldMat.uniforms;
+    sm.uTime.value = this.time;
+    sm.uAlpha.value += ((this.shieldOn ? 1 : 0) - sm.uAlpha.value) * Math.min(1, dt * 12);
+    this.shieldFlash = Math.max(0, this.shieldFlash - dt * 3);
+    sm.uFlash.value = this.shieldFlash;
+    this.shield.visible = sm.uAlpha.value > 0.02 || this.shieldFlash > 0.02;
+    if (this.shield.visible) this.shield.position.copy(p.getPosition());
+
+    if (!this.charging && !this.shieldOn) {
       this.mana = Math.min(this.maxMana, this.mana + (p.isGrounded ? 9 : 5) * dt);
     }
 
@@ -565,7 +681,7 @@ export class SpellSystem {
     if (this.orb.visible) {
       const lvl = this.chargeLevel;
       const pulse = 1 + Math.sin(this.time * 6) * 0.06;
-      this.orbHalo.scale.setScalar((0.85 + lvl * 1.4) * pulse);
+      this.orbHalo.scale.setScalar((0.85 + lvl * 1.4) * pulse * TIERS[this.tier].size);
       this.orb.children[0].scale.setScalar(1 + lvl * 0.9);
       this.orbMotes.forEach((m, k) => {
         const a = this.time * (3 + lvl * 6) + (k * Math.PI * 2) / 3;

@@ -19,6 +19,10 @@
   flowers / pollen, camera-following dense patch + mask), `src/daylight.js` (painted day sky/lights; `?sky=dusk` keeps the
   twilight), `src/touch.js` (phone controls), `src/story.js` + `src/storyScript.js` (story mode: cutscenes, chapters,
   battle one-liners, endings; all story text lives in storyScript.js). Story progress: localStorage `titanBoss.storyProgress`.
+- `src/taipei.js`: 台北市 stage (`TaipeiWorld extends GameWorld`, overrides `_buildStage`; selected on the title, stored in
+  localStorage `titanBoss.map`, `?map=taipei`). Story mode always uses the meadow town. Loose props (`dynamicBodies`) remember
+  their start (`home`) for R / `resetDynamics()`. City Mage controls: Shift / air double-Space = blink (`player.blink`),
+  F = mana shield (`magic.filterDamage` via `player.damageFilter`), Z / X = spell tiers (`TIERS` in magic.js).
 - 台積電隊長 is a hidden hero: unlocked by beating the boss on 魔王降臨 (nightmare), stored in localStorage
   `titanBoss.captainUnlocked`. While locked the title screen must not show his name or portrait.
 - Keep changes small and focused; another agent may be editing the repo.

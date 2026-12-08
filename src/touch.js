@@ -63,11 +63,13 @@ export class TouchControls {
       <div class="t-joy-hint">左半邊拖曳移動<br>右半邊拖曳轉視角</div>
       <button class="tbtn t-attack" data-act="attack"><span class="ti">⚔️</span><span class="tl">攻擊</span></button>
       <button class="tbtn t-jump" data-act="jump"><span class="ti">⇧</span><span class="tl">跳 / 噴射</span></button>
-      <button class="tbtn t-shift" data-act="shift"><span class="ti">»</span><span class="tl">衝刺</span></button>
+      <button class="tbtn t-shift" data-act="shift"><span class="ti">»</span><span class="tl">瞬步</span></button>
+      <button class="tbtn t-shield" data-act="shield"><span class="ti">🛡️</span><span class="tl">護盾</span></button>
       <button class="tbtn t-hookL" data-act="hookL"><span class="ti">↖</span><span class="tl">左鉤</span></button>
       <button class="tbtn t-hookR" data-act="hookR"><span class="ti">↗</span><span class="tl">右鉤</span></button>
       <div class="t-top">
         <button class="tsm t-fs" data-act="fullscreen" aria-label="全螢幕">⛶</button>
+        <button class="tsm t-tier" data-act="tier" aria-label="法術階級">Ⅰ</button>
         <button class="tsm" data-act="view" aria-label="切換視角">🎥</button>
         <button class="tsm" data-act="book" aria-label="法術書">📖</button>
         <button class="tsm" data-act="pause" aria-label="暫停">⏸</button>
@@ -91,6 +93,8 @@ export class TouchControls {
     this._bindTap('book', () => h.book());
     this._bindTap('view', () => h.view());
     this._bindTap('fullscreen', () => h.fullscreen());
+    this._bindHold('shield', (down) => h.shield(down));
+    this._bindTap('tier', () => h.tier());
     // iPhone Safari has no page full screen: the button only shows where it can work
     if (!fullscreenSupported() || isStandalone()) root.querySelector('.t-fs').classList.add('hidden');
   }
@@ -106,8 +110,13 @@ export class TouchControls {
     if (this._hooked === hooked) return;
     this._hooked = hooked;
     const btn = this.root.querySelector('.t-shift');
-    btn.querySelector('.tl').textContent = hooked ? '捲線' : '衝刺';
+    btn.querySelector('.tl').textContent = hooked ? '捲線' : '瞬步';
     btn.querySelector('.ti').textContent = hooked ? '⟲' : '»';
+  }
+
+  setTier(name) {
+    const b = this.root.querySelector('.t-tier');
+    if (b.textContent !== name) b.textContent = name;
   }
 
   setCharge(level) {

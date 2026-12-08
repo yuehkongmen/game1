@@ -139,7 +139,8 @@ export function buildPaintedDaySky(scene) {
 }
 
 // two painted rings of hills/mountains beyond the ramparts (seen when swinging high)
-function buildFarMountains(scene) {
+// rings: [[radius, baseH, amp, footColor, peakColor, litColor, seed], ...] (defaults: the sunny day hills)
+export function buildFarMountains(scene, rings = null) {
   const sunXZ = new THREE.Vector2(SUN_DIR.x, SUN_DIR.z).normalize();
   const ring = (radius, baseH, amp, foot, peak, lit, seed, segs = 320) => {
     const pos = [];
@@ -181,8 +182,10 @@ function buildFarMountains(scene) {
     const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.DoubleSide }));
     scene.add(mesh);
   };
-  ring(330, 70, 120, 0x9db8c9, 0xdbe7ef, 0xf3eee2, 0.7);
-  ring(215, 18, 46, 0x5f8a58, 0x9bbd84, 0xd5e0a2, 2.3);
+  for (const r of rings || [
+    [330, 70, 120, 0x9db8c9, 0xdbe7ef, 0xf3eee2, 0.7],
+    [215, 18, 46, 0x5f8a58, 0x9bbd84, 0xd5e0a2, 2.3],
+  ]) ring(...r);
 }
 
 // Day-time pass over what GameWorld built for twilight: lighter painted shadows on the cel shader, lanterns that

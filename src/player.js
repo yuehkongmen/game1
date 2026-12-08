@@ -192,6 +192,11 @@ export class Player {
     this.dashCooldown = 0;
     this.shiftWasDown = false;
     this.sprinting = false;
+    this.airBlinks = 2;
+    this.spaceWasDown = false;
+    this.lastSpaceTap = -9;
+    this.clockT = 0;
+    this.damageFilter = null; // magic shield hook
 
     // V cycles the camera: 0 shoulder, 1 wide, 2 close
     this.viewMode = 0;
@@ -590,6 +595,19 @@ export class Player {
 
   takeDamage(amount, knockbackVec) {
     if (this.invulnTimer > 0 || this.isDead) return;
+    if (this.damageFilter) {
+      const f = this.damageFilter(amount, knockbackVec);
+      amount = f.amount;
+      knockbackVec = f.knock;
+      if (f.blocked) {
+        // shield held: keep the wires, take a nudge instead of a launch
+        this.hp = Math.max(0, this.hp - amount);
+        this.invulnTimer = 0.6;
+        if (knockbackVec) this.body.velocity.set(this.body.velocity.x + knockbackVec.x, this.body.velocity.y + Math.max(0, knockbackVec.y), this.body.velocity.z + knockbackVec.z);
+        if (this.hp <= 0) this.isDead = true;
+        return;
+      }
+    }
     this.hp = Math.max(0, this.hp - amount);
     this.invulnTimer = 1.15;
     sound.playPlayerHurt();
@@ -632,29 +650,40 @@ export class Player {
     return { inRange: false, isBoss: false, bossPart: null, distance: 0 };
   }
 
-  // Shift tapped with no wire out: short burst along the move direction (or facing). Free on the ground,
-  // costs gas in the air; a few frames of invulnerability.
+  // 瞬步 (blink step): Shift tapped with no wire out, or Space tapped twice in the air. A short teleport along the
+  // move direction (or facing) that stops short of walls; two blinks per air time, refilled on landing / hooking.
   dash() {
-    if (this.isDead || this.dashCooldown > 0 || this.hasActiveHook()) return false;
-    if (!this.isGrounded && this.gas < 12) return false;
+    return this.blink();
+  }
+
+  blink() {
+    if (this.isDead || this.dashCooldown > 0) return false;
+    if (!this.isGrounded && this.airBlinks <= 0) return false;
     const forward = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
     const right = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
     const dir = this._moveInput(forward, right);
     if (dir.lengthSq() < 0.01) dir.copy(forward);
     dir.normalize();
+    const start = this.getPosition();
+    let dist = 8;
+    this.raycaster.set(start.clone().add(new THREE.Vector3(0, 0.3, 0)), dir);
+    this.raycaster.far = dist + 1;
+    const hit = this.raycaster.intersectObjects([...this.gameWorld.grappleTargets, ...this.boss.hitMeshes], false)[0];
+    if (hit) dist = Math.max(0, hit.distance - 1.0);
+    const end = start.clone().addScaledVector(dir, dist);
+    this.body.position.set(end.x, Math.max(0.9, end.y), end.z);
     const v = this.body.velocity;
-    const speed = this.isGrounded ? 25 : 22;
-    v.x = dir.x * speed + v.x * 0.2;
-    v.z = dir.z * speed + v.z * 0.2;
-    if (!this.isGrounded) {
-      this.gas -= 12;
-      v.y = Math.max(v.y, 3);
+    v.set(dir.x * 15, this.isGrounded ? v.y : Math.max(v.y, 2.5), dir.z * 15);
+    if (!this.isGrounded) this.airBlinks--;
+    this.dashCooldown = 0.3;
+    this.invulnTimer = Math.max(this.invulnTimer, 0.25);
+    sound.playWhoosh ? sound.playWhoosh(false) : sound.playGrappleShoot();
+    // afterimage trail between the two points
+    for (let i = 0; i <= 8; i++) {
+      const p = start.clone().lerp(end, i / 8);
+      this.vfx.spawnHitBurst(p, 0x8fe9ff, 2);
     }
-    this.dashCooldown = 0.55;
-    this.invulnTimer = Math.max(this.invulnTimer, 0.2);
-    sound.playGrappleShoot();
-    const pos = this.getPosition();
-    for (let i = 0; i < 6; i++) this.vfx.spawnGasPuff(pos.clone().add(new THREE.Vector3(0, 0.1 * i, 0)), dir);
+    this.vfx.spawnShockwave(start.clone(), 0x8fe9ff, 2.4);
     return true;
   }
 
@@ -735,8 +764,17 @@ export class Player {
     let usingGas = false;
 
     if (this.dashCooldown > 0) this.dashCooldown -= dt;
-    if (shiftDown && !this.shiftWasDown && !this.hasActiveHook()) this.dash();
+    this.clockT += dt;
+    if (this.isGrounded || this.hasActiveHook()) this.airBlinks = 2;
+    if (shiftDown && !this.shiftWasDown && !this.hasActiveHook()) this.blink();
     this.shiftWasDown = shiftDown;
+    // Space twice quickly in the air = blink as well (holding it still burns gas)
+    const spaceDown = !!this.keys['Space'];
+    if (spaceDown && !this.spaceWasDown) {
+      if (!this.isGrounded && !this.hasActiveHook() && this.clockT - this.lastSpaceTap < 0.3) this.blink();
+      this.lastSpaceTap = this.clockT;
+    }
+    this.spaceWasDown = spaceDown;
     this.sprinting = shiftDown && !this.hasActiveHook() && this.isGrounded && moveInput.lengthSq() > 0.04;
 
     if (!this.isDead) {

@@ -19,6 +19,23 @@ import { TouchControls, detectTouchMode, enterFullscreen, toggleFullscreen, isSt
 import { Spellbook } from './spellbook.js';
 import { DAYLIGHT } from './daylight.js';
 import { StoryDirector, getStoryProgress } from './story.js';
+import { TaipeiWorld } from './taipei.js';
+import { TIERS } from './magic.js';
+
+// Stage: 草原小鎮 (meadow) or 台北市 (taipei); remembered, ?map=taipei forces it. Story mode always uses the meadow.
+const MAP_KEY = 'titanBoss.map';
+let selectedMap = (() => {
+  const q = new URLSearchParams(location.search).get('map');
+  let saved = null;
+  try {
+    saved = localStorage.getItem(MAP_KEY);
+  } catch {
+    /* private mode */
+  }
+  return (q || saved) === 'taipei' ? 'taipei' : 'meadow';
+})();
+let currentMap = 'meadow';
+let touchShieldHeld = false;
 
 // Phones / tablets get on-screen controls, a lighter renderer and grapple aim assist (?touch=1 / ?touch=0 forces it)
 const touchMode = detectTouchMode();
@@ -57,6 +74,10 @@ const playerManaFill = document.getElementById('player-mana-fill');
 const playerManaText = document.getElementById('player-mana-text');
 const manaTrack = document.getElementById('mana-track');
 const weaponBarEl = document.getElementById('weapon-bar');
+const tierBadge = document.createElement('div');
+tierBadge.id = 'tier-badge';
+tierBadge.textContent = '階 Ⅰ';
+weaponBarEl.parentElement.appendChild(tierBadge);
 const toastArea = document.getElementById('toast-area');
 
 // Renderer & Camera
@@ -339,7 +360,10 @@ let bossSculptGeo = null;
 let heroSculptGeo = null;
 let captainSculptGeo = null; // 台積電隊長 (optional asset: falls back to the scout hero if missing)
 
-function initBattle(difficulty = 'normal', heroType = 'scout') {
+function initBattle(difficulty = 'normal', heroType = 'scout', map = selectedMap) {
+  currentMap = map;
+  const night = map === 'taipei' || !DAYLIGHT;
+  renderer.toneMappingExposure = night ? 1.08 : 1.0;
   scene = new THREE.Scene();
   scene.environment = envRT.texture;
   scene.environmentIntensity = 0.45;
@@ -351,7 +375,9 @@ function initBattle(difficulty = 'normal', heroType = 'scout') {
   physWorld.allowSleep = true;
 
   vfx = new VFXSystem(scene);
-  gameWorld = new GameWorld(scene, physWorld);
+  gameWorld = map === 'taipei'
+    ? new TaipeiWorld(scene, physWorld, { mobile: touchMode || lowQuality })
+    : new GameWorld(scene, physWorld);
   boss = new TitanBoss(scene, physWorld, gameWorld, vfx, bossSculptGeo, difficulty);
 
   player = new Player(scene, physWorld, gameWorld, boss, vfx, heroSculptGeo, () => {
@@ -361,6 +387,7 @@ function initBattle(difficulty = 'normal', heroType = 'scout') {
     story.onSupply();
   }, heroType, captainSculptGeo);
   player.aimAssist = touchMode;
+  player.damageFilter = (amount, knock) => (magic ? magic.filterDamage(amount, knock) : { amount, knock, blocked: false });
 
   weapons = new WeaponSystem(
     scene,
@@ -397,7 +424,9 @@ function initBattle(difficulty = 'normal', heroType = 'scout') {
   magic.extraTargets = story.extraTargets;
 
   // "Waking the meadow": grass, flowers and fireflies grow in around the town
-  meadow = new Meadow(scene, gameWorld, { mobile: touchMode || lowQuality });
+  meadow = map === 'taipei'
+    ? new Meadow(scene, gameWorld, { mobile: touchMode || lowQuality, maskFn: (x, z) => gameWorld.grassMask(x, z), turf: false, night: true })
+    : new Meadow(scene, gameWorld, { mobile: touchMode || lowQuality });
   meadow.setPixelRatio(renderer.getPixelRatio());
   meadow.wake();
 
@@ -422,12 +451,12 @@ function initBattle(difficulty = 'normal', heroType = 'scout') {
   );
   composer = new EffectComposer(renderer, sceneRT);
   composer.addPass(new RenderPass(scene, camera));
-  const bloomPass = DAYLIGHT
+  const bloomPass = !night
     ? new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.32, 0.6, 1.25)
     : new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.42, 0.55, 1.12);
   composer.addPass(bloomPass);
   animeFilmPass = new ShaderPass(AnimeFilmShader);
-  animeFilmPass.uniforms.uDay.value = DAYLIGHT ? 1 : 0;
+  animeFilmPass.uniforms.uDay.value = night ? 0 : 1;
   composer.addPass(animeFilmPass);
   composer.addPass(new OutputPass());
 
@@ -466,6 +495,25 @@ function refreshStoryUI() {
       <small>第${n}章</small>${open ? name : '🔒 ？？？'}${cleared ? ' ✓' : ''}</button>`;
   }).join('');
 }
+// stage picker: rebuilds the title backdrop so the choice is visible straight away
+const mapRow = document.getElementById('map-row');
+function refreshMapUI() {
+  for (const b of mapRow.querySelectorAll('.map-chip')) b.classList.toggle('active', b.dataset.map === selectedMap);
+}
+mapRow.addEventListener('click', (e) => {
+  const chip = e.target.closest('.map-chip');
+  if (!chip || chip.dataset.map === selectedMap) return;
+  selectedMap = chip.dataset.map;
+  try {
+    localStorage.setItem(MAP_KEY, selectedMap);
+  } catch {
+    /* private mode */
+  }
+  refreshMapUI();
+  if (bossSculptGeo && gameState === 'title') initBattle('normal', 'scout', selectedMap);
+});
+refreshMapUI();
+
 chaptersEl.addEventListener('click', (e) => {
   const chip = e.target.closest('.chapter-chip');
   if (chip && !chip.disabled && !btnStory.disabled) startGame({ mode: 'story', chapter: Number(chip.dataset.ch) });
@@ -484,7 +532,7 @@ Promise.all([
   bossSculptGeo = { body: bGeo, head: headGeo, hair: hairGeo, hand: handGeo };
   heroSculptGeo = hGeo;
   captainSculptGeo = capGeo;
-  initBattle('normal');
+  initBattle('normal', 'scout', selectedMap);
   animate();
   btnStart.disabled = false;
   btnStory.disabled = false;
@@ -518,7 +566,7 @@ function startGame(opts) {
   let heroType = heroInput ? heroInput.value : 'scout';
   if (heroType === 'captain' && !isCaptainUnlocked()) heroType = 'scout';
   currentDifficulty = difficulty;
-  initBattle(difficulty, heroType);
+  initBattle(difficulty, heroType, run.mode === 'story' ? 'meadow' : selectedMap);
 
   startScreen.classList.add('hidden');
   pauseScreen.classList.add('hidden');
@@ -557,7 +605,7 @@ function backToTitle() {
   hudEl.classList.add('hidden');
   document.body.classList.remove('in-game', 'cutscene');
   sound.setGasJet(false);
-  initBattle('normal');
+  initBattle('normal', 'scout', selectedMap);
   gameState = 'title';
   refreshStoryUI();
   startScreen.classList.remove('hidden');
@@ -625,7 +673,14 @@ function resumeGame() {
 const spellbook = new Spellbook({
   onPick: (slot) => closeBook(slot),
   onClose: () => closeBook(),
+  onTier: (i) => magic && magic.setTier(i),
 });
+
+function changeTier(d) {
+  if (!magic) return;
+  const t = magic.setTier(magic.tier + d);
+  showToast(`🔮 法術階級 ${t.name}（${t.label}）：威力 ×${t.power}・魔力 ×${t.cost}`);
+}
 
 function openBook() {
   if (gameState !== 'playing') return;
@@ -633,7 +688,11 @@ function openBook() {
   sound.setGasJet(false);
   clearPlayerInput();
   if (document.pointerLockElement) document.exitPointerLock();
-  spellbook.open(hotbarSlots(), activeSlot, magic.mana);
+  spellbook.open(hotbarSlots(), activeSlot, magic.mana, {
+    title: currentMap === 'taipei' ? '都市魔導書' : '法術書',
+    tiers: TIERS,
+    tier: magic.tier,
+  });
 }
 
 function closeBook(slot) {
@@ -711,6 +770,8 @@ document.getElementById('btn-resume').addEventListener('click', resumeGame);
 // their key/button is down: drop them too, or the player hangs on a wire that no release can let go of.
 function clearPlayerInput() {
   touchAttackHeld = false;
+  touchShieldHeld = false;
+  if (magic) magic.shieldHeld = false;
   pendingReleases.length = 0;
   if (touch) touch.reset();
   if (magic) magic.cancel();
@@ -790,6 +851,12 @@ if (touchMode) {
       if (gameState === 'playing') showToast(`🎥 ${player.cycleView()}`);
     },
     fullscreen: () => toggleFullscreen(),
+    shield: (down) => {
+      touchShieldHeld = down && gameState === 'playing';
+    },
+    tier: () => {
+      if (gameState === 'playing') changeTier(magic.tier >= TIERS.length - 1 ? -(TIERS.length - 1) : 1);
+    },
   });
 }
 // Window lost focus (also without pointer lock, e.g. the drag-to-look fallback): no keyup will arrive
@@ -846,6 +913,12 @@ window.addEventListener('keydown', (e) => {
   if (digit) selectSlot(Number(digit[1]) - 1);
 
   if (e.code === 'KeyV' && !e.repeat) showToast(`🎥 ${player.cycleView()}`);
+  if (e.code === 'KeyZ' && !e.repeat) changeTier(-1);
+  if (e.code === 'KeyX' && !e.repeat) changeTier(1);
+  if (e.code === 'KeyR' && !e.repeat) {
+    gameWorld.resetDynamics(vfx);
+    showToast(currentMap === 'taipei' ? '🏙️ 城市已重置：機車和計程車回到原位' : '🏡 小鎮已重置');
+  }
   if (e.code === 'KeyH' && !e.repeat) {
     hudEl.classList.toggle('help-hidden');
     showToast(hudEl.classList.contains('help-hidden') ? '說明已隱藏（H 再次顯示）' : '說明已顯示');
@@ -1030,6 +1103,9 @@ function updateHUD(dt) {
   playerManaFill.style.width = `${(magic.mana / magic.maxMana) * 100}%`;
   playerManaText.textContent = Math.floor(magic.mana);
   manaTrack.classList.toggle('fizzle', magic.fizzleTimer > 0);
+  manaTrack.classList.toggle('shielding', magic.shieldOn);
+  tierBadge.textContent = `階 ${magic.tierInfo.name}`;
+  tierBadge.dataset.tier = String(magic.tier);
 
   // spell charge ring around the crosshair (and on the phone attack button)
   const charge = magic.charging ? Math.max(0.04, magic.chargeLevel) : 0;
@@ -1040,6 +1116,7 @@ function updateHUD(dt) {
   if (touch) {
     touch.setCharge(charge);
     touch.setShiftLabel(player.hasActiveHook());
+    touch.setTier(magic.tierInfo.name);
   }
 
   if (player.hp < lastPlayerHp) {
@@ -1176,6 +1253,7 @@ function animate() {
     if (story.bossAsleep) boss.update(dt, totalTime, null, null);
     else boss.update(dt, totalTime, player, addCameraShake);
     story.update(dt);
+    magic.shieldHeld = !!player.keys.KeyF || touchShieldHeld;
     player.update(dt, totalTime, camera, cameraShake);
     // phones: holding the attack button keeps swinging / firing (the weapon cooldown sets the pace)
     if (touchAttackHeld && !isSpellSlot()) weapons.fire(player, camera);

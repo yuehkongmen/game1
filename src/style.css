@@ -2192,3 +2192,144 @@ body.touch .bk-text {
     line-height: 1.5;
   }
 }
+
+
+/* =====================================================================
+   City Mage additions: stage picker, spell tiers, shield, blink button
+   ===================================================================== */
+.map-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 2px 0 10px;
+}
+
+.map-label {
+  font-size: 12px;
+  font-weight: 900;
+  letter-spacing: 2px;
+  color: #9fb3d6;
+}
+
+.map-chip {
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 800;
+  color: #e8eefc;
+  padding: 7px 14px;
+  border-radius: 999px;
+  border: 1.5px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.05);
+  cursor: pointer;
+}
+
+.map-chip.active {
+  border-color: #ffd866;
+  background: rgba(255, 216, 102, 0.16);
+  color: #fff3c4;
+}
+
+.map-note {
+  font-size: 11px;
+  color: #8f9bb3;
+}
+
+#tier-badge {
+  position: absolute;
+  right: 22px;
+  bottom: 104px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  color: #f1e3ff;
+  background: rgba(60, 30, 100, 0.75);
+  border: 1.5px solid rgba(214, 170, 255, 0.6);
+  pointer-events: none;
+}
+
+#tier-badge[data-tier='1'] {
+  border-color: #b98bff;
+  box-shadow: 0 0 12px rgba(185, 139, 255, 0.45);
+}
+
+#tier-badge[data-tier='2'] {
+  border-color: #ffd866;
+  color: #fff3c4;
+  box-shadow: 0 0 16px rgba(255, 216, 102, 0.55);
+}
+
+.mana-track.shielding {
+  box-shadow: 0 0 0 2px #7fd8ff, 0 0 14px rgba(127, 216, 255, 0.7);
+}
+
+.book-tiers {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.book-tier {
+  flex: 1;
+  min-width: 130px;
+  font: inherit;
+  font-size: 14px;
+  color: #eef2ff;
+  text-align: left;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1.5px solid rgba(214, 170, 255, 0.3);
+  background: rgba(255, 255, 255, 0.04);
+  cursor: pointer;
+}
+
+.book-tier b {
+  font-size: 18px;
+  color: #e59bff;
+  margin-right: 4px;
+}
+
+.book-tier small {
+  display: block;
+  font-size: 11px;
+  color: #b9b0cc;
+}
+
+.book-tier.active {
+  border-color: #e59bff;
+  background: rgba(229, 155, 255, 0.14);
+}
+
+.t-shield {
+  width: 56px;
+  height: 56px;
+  right: calc(190px + env(safe-area-inset-right));
+  bottom: 120px;
+  --t-color: #7fd8ff;
+}
+
+.t-tier {
+  font-weight: 900;
+  color: #e59bff;
+}
+
+body.touch #tier-badge {
+  display: none;
+}
+
+@media (max-width: 1280px) {
+  #tier-badge {
+    bottom: 92px;
+  }
+}
+
+@media (max-height: 380px) {
+  body.touch .t-shield {
+    width: 48px;
+    height: 48px;
+    right: calc(160px + env(safe-area-inset-right));
+    bottom: 100px;
+  }
+}
