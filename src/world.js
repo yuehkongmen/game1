@@ -15,6 +15,7 @@ import {
   createAnimeMaterial,
   addAnimeOutline,
 } from './animeShader.js';
+import { DAYLIGHT, buildPaintedDaySky, adaptWorldToDay } from './daylight.js';
 
 // Sculpted 4-Way Curved Irimoya / Hip-and-Gable Traditional Kawara Roof (upturned corner eaves & concave tile sweep!)
 function createIrimoyaRoofGeometry(width, height, depth) {
@@ -140,13 +141,19 @@ export class GameWorld {
     this.roofTex = createRoofTexture();
     this.groundTex = createGroundTexture();
     this.bannerTex = createSurveyBannerTexture();
+    // sharper ground / walls / roofs at grazing angles
+    for (const t of [this.groundTex, this.wallTex, this.roofTex]) if (t && t.map) t.map.anisotropy = 8;
     // Ensure wisteria foliage texture exists cleanly
     this.wisteriaTex = typeof createWisteriaFoliageTexture === 'function'
       ? createWisteriaFoliageTexture()
       : createParticleSprite('petal');
 
-    this._buildUfotableTwilightSkyAndMoon();
-    this._buildAnimeCumulusClouds();
+    if (DAYLIGHT) {
+      this.daySky = buildPaintedDaySky(this.scene);
+    } else {
+      this._buildUfotableTwilightSkyAndMoon();
+      this._buildAnimeCumulusClouds();
+    }
     this._buildVolumetricMoonRays();
     this._buildWisteriaPetalsAndEmbers();
     this._buildGround();
@@ -155,6 +162,7 @@ export class GameWorld {
     this._buildOrganicWisteriaAndLanternPlaza();
     this._buildSculptedDynamicProps();
     this._buildWisteriaSupplyShrines();
+    if (DAYLIGHT) adaptWorldToDay(this, this.scene);
   }
 
   _buildUfotableTwilightSkyAndMoon() {
@@ -1003,6 +1011,7 @@ export class GameWorld {
   }
 
   update(dt, time, player) {
+    if (this.daySky) this.daySky.skyMat.uniforms.uTime.value = time;
     for (const field of [this.emberField, this.petalField]) {
       if (!field) continue;
       const posAttr = field.pts.geometry.attributes.position;

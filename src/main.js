@@ -17,9 +17,12 @@ import { SpellSystem, SPELLS } from './magic.js';
 import { Meadow } from './meadow.js';
 import { TouchControls, detectTouchMode, enterFullscreen, toggleFullscreen, isStandalone } from './touch.js';
 import { Spellbook } from './spellbook.js';
+import { DAYLIGHT } from './daylight.js';
 
 // Phones / tablets get on-screen controls, a lighter renderer and grapple aim assist (?touch=1 / ?touch=0 forces it)
 const touchMode = detectTouchMode();
+// ?quality=low: lighter grass field, no MSAA, 1x resolution (slow laptops / old phones)
+const lowQuality = new URLSearchParams(location.search).get('quality') === 'low';
 if (touchMode) document.body.classList.add('touch');
 if (isStandalone()) document.body.classList.add('standalone');
 
@@ -56,13 +59,17 @@ const weaponBarEl = document.getElementById('weapon-bar');
 const toastArea = document.getElementById('toast-area');
 
 // Renderer & Camera
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: !touchMode, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, touchMode ? 1.5 : 2));
+// Resolution: start sharp (up to 2x on any screen) and let the frame-rate governor below step it down if needed
+const MAX_PR = lowQuality ? 1 : Math.min(window.devicePixelRatio || 1, 2);
+const MIN_PR = Math.min(MAX_PR, touchMode ? 0.85 : 1);
+let currentPR = touchMode ? Math.min(MAX_PR, 1.6) : MAX_PR;
+renderer.setPixelRatio(currentPR);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.08;
+renderer.toneMappingExposure = DAYLIGHT ? 1.0 : 1.08;
 
 const camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.2, 480);
 
@@ -154,6 +161,7 @@ const AnimeFilmShader = {
   uniforms: {
     tDiffuse: { value: null },
     uImpact: { value: 0.0 },
+    uDay: { value: 0.0 },
   },
   vertexShader: `
     varying vec2 vUv;
@@ -165,6 +173,7 @@ const AnimeFilmShader = {
   fragmentShader: `
     uniform sampler2D tDiffuse;
     uniform float uImpact;
+    uniform float uDay;
     varying vec2 vUv;
 
     void main() {
@@ -181,16 +190,17 @@ const AnimeFilmShader = {
 
       // Anime Blu-ray warm golden-hour vibrancy & crisp contrast curve
       float luma = dot(col, vec3(0.299, 0.587, 0.114));
-      col = mix(vec3(luma), col, 1.16);
-      col *= vec3(1.03, 1.005, 0.98);
-      col = smoothstep(vec3(-0.02), vec3(1.02), col);
+      col = mix(vec3(luma), col, mix(1.16, 1.08, uDay));
+      col *= mix(vec3(1.03, 1.005, 0.98), vec3(1.02, 1.01, 0.985), uDay);
+      // daylight: gentler S-curve so the painted pastels keep their light values
+      col = mix(smoothstep(vec3(-0.02), vec3(1.02), col), col * (1.0 - 0.06 * col) + 0.012, uDay);
 
       // Brief high-contrast sakuga impact luminance flash on CRIT!
       col += vec3(0.26, 0.22, 0.14) * uImpact * uImpact;
 
       // Soft cinematic anime film edge vignette
       float vig = smoothstep(0.95, 0.38, dist);
-      col *= mix(0.76, 1.0, vig);
+      col *= mix(mix(0.76, 0.88, uDay), 1.0, vig);
 
       gl_FragColor = vec4(col, 1.0);
     }
@@ -369,7 +379,7 @@ function initBattle(difficulty = 'normal', heroType = 'scout') {
   });
 
   // "Waking the meadow": grass, flowers and fireflies grow in around the town
-  meadow = new Meadow(scene, gameWorld, { mobile: touchMode });
+  meadow = new Meadow(scene, gameWorld, { mobile: touchMode || lowQuality });
   meadow.setPixelRatio(renderer.getPixelRatio());
   meadow.wake();
 
@@ -386,16 +396,20 @@ function initBattle(difficulty = 'normal', heroType = 'scout') {
 
   // Cinematic Anime Post-Processing Pipeline: Bloom + Anime Color Grade / Chromatic Impact + ACES Output
   if (composer) composer.dispose();
-  composer = new EffectComposer(renderer);
-  composer.addPass(new RenderPass(scene, camera));
-  const bloomPass = new UnrealBloomPass(
-    new THREE.Vector2(window.innerWidth, window.innerHeight),
-    0.42,
-    0.55,
-    1.12
+  // 4x MSAA on the scene buffer: smooth edges on grass blades, rooftops and wires (post passes skip the canvas AA)
+  const sceneRT = new THREE.WebGLRenderTarget(
+    Math.floor(window.innerWidth * currentPR),
+    Math.floor(window.innerHeight * currentPR),
+    { type: THREE.HalfFloatType, samples: lowQuality ? 0 : 4 }
   );
+  composer = new EffectComposer(renderer, sceneRT);
+  composer.addPass(new RenderPass(scene, camera));
+  const bloomPass = DAYLIGHT
+    ? new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.32, 0.6, 1.25)
+    : new UnrealBloomPass(new THREE.Vector2(window.innerWidth, window.innerHeight), 0.42, 0.55, 1.12);
   composer.addPass(bloomPass);
   animeFilmPass = new ShaderPass(AnimeFilmShader);
+  animeFilmPass.uniforms.uDay.value = DAYLIGHT ? 1 : 0;
   composer.addPass(animeFilmPass);
   composer.addPass(new OutputPass());
 
@@ -916,12 +930,44 @@ function updateHUD(dt) {
   }
 }
 
+// Frame-rate governor: drop the render resolution in 0.15 steps when a battle runs below ~45 fps, raise it again
+// when there is headroom (never above 2x or the screen's own density)
+const perf = { frames: 0, t0: performance.now(), cooldown: 0 };
+function setRenderScale(pr) {
+  currentPR = pr;
+  renderer.setPixelRatio(pr);
+  if (composer) composer.setPixelRatio(pr);
+  if (meadow) meadow.setPixelRatio(pr);
+}
+function governResolution() {
+  perf.frames++;
+  const now = performance.now();
+  const span = now - perf.t0;
+  if (span < 1500) return;
+  const fps = (perf.frames * 1000) / span;
+  perf.frames = 0;
+  perf.t0 = now;
+  if (gameState !== 'playing' || document.hidden) return;
+  if (perf.cooldown > 0) {
+    perf.cooldown--;
+    return;
+  }
+  if (fps < 45 && currentPR > MIN_PR + 0.01) {
+    setRenderScale(Math.max(MIN_PR, +(currentPR - 0.15).toFixed(2)));
+    perf.cooldown = 1;
+  } else if (fps > 58 && currentPR < MAX_PR - 0.01) {
+    setRenderScale(Math.min(MAX_PR, +(currentPR + 0.15).toFixed(2)));
+    perf.cooldown = 3;
+  }
+}
+
 // Main Animation Loop
 let totalTime = 0;
 function animate() {
   requestAnimationFrame(animate);
   const rawDt = Math.min(0.05, clock.getDelta());
   totalTime += rawDt;
+  governResolution();
 
   if (gameState === 'title') {
     // Dramatic orbital hero camera looking up at the 32m Giant Boss!
@@ -935,7 +981,7 @@ function animate() {
     camera.lookAt(boss.root.position.x, 18, boss.root.position.z);
     boss.update(rawDt, totalTime, null, null);
     gameWorld.update(rawDt, totalTime, null);
-    meadow.update(rawDt, totalTime, null);
+    meadow.update(rawDt, totalTime, null, camera);
     composer.render();
     return;
   }
@@ -972,7 +1018,7 @@ function animate() {
     if (touchAttackHeld && !isSpellSlot()) weapons.fire(player, camera);
     weapons.update(dt);
     magic.update(dt, camera);
-    meadow.update(dt, totalTime, player.getPosition());
+    meadow.update(dt, totalTime, player.getPosition(), camera);
     vfx.update(dt);
 
     cameraShake = Math.max(0, cameraShake - rawDt * 2.4);
@@ -993,7 +1039,7 @@ function animate() {
     const dt = rawDt * 0.5;
     vfx.update(dt);
     boss.update(dt, totalTime, player, () => {});
-    meadow.update(dt, totalTime, player.getPosition());
+    meadow.update(dt, totalTime, player.getPosition(), camera);
   }
 
   composer.render();
