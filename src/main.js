@@ -13,6 +13,14 @@ import { TitanBoss } from './boss.js';
 import { Player } from './player.js';
 import { VFXSystem, WeaponSystem, WEAPONS, LOADOUTS } from './weapons.js';
 import { loadSculptGeometry } from './animeShader.js';
+import { SpellSystem, SPELLS } from './magic.js';
+import { Meadow } from './meadow.js';
+import { TouchControls, detectTouchMode } from './touch.js';
+import { Spellbook } from './spellbook.js';
+
+// Phones / tablets get on-screen controls, a lighter renderer and grapple aim assist (?touch=1 / ?touch=0 forces it)
+const touchMode = detectTouchMode();
+if (touchMode) document.body.classList.add('touch');
 
 // DOM References
 const canvas = document.getElementById('game-canvas');
@@ -40,13 +48,16 @@ const playerHpFill = document.getElementById('player-hp-fill');
 const playerHpText = document.getElementById('player-hp-text');
 const playerGasFill = document.getElementById('player-gas-fill');
 const playerGasText = document.getElementById('player-gas-text');
+const playerManaFill = document.getElementById('player-mana-fill');
+const playerManaText = document.getElementById('player-mana-text');
+const manaTrack = document.getElementById('mana-track');
 const weaponBarEl = document.getElementById('weapon-bar');
 const toastArea = document.getElementById('toast-area');
 
 // Renderer & Camera
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: !touchMode, powerPreference: 'high-performance' });
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, touchMode ? 1.5 : 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -59,8 +70,11 @@ const pmrem = new THREE.PMREMGenerator(renderer);
 const envRT = pmrem.fromScene(new RoomEnvironment(), 0.04);
 
 // Game State
-let scene, physWorld, gameWorld, vfx, boss, player, weapons, composer, animeFilmPass;
-let gameState = 'title'; // title | playing | paused | victory | defeat
+let scene, physWorld, gameWorld, vfx, boss, player, weapons, magic, meadow, composer, animeFilmPass;
+let gameState = 'title'; // title | playing | paused | book | victory | defeat
+let activeSlot = 0; // hotbar: weapon slots first (1-4), then spells (5-9)
+let touchAttackHeld = false;
+let touch = null; // TouchControls (phones only)
 let currentDifficulty = 'normal';
 
 // 台積電隊長 is an unlockable hero: beat the boss on 魔王降臨 (nightmare) once, remembered in localStorage
@@ -108,6 +122,10 @@ if (import.meta.env.DEV) {
     get composer() { return composer; },
     get player() { return player; },
     get weapons() { return weapons; },
+    get magic() { return magic; },
+    get meadow() { return meadow; },
+    get activeSlot() { return activeSlot; },
+    selectSlot(i) { selectSlot(i); },
     get vfx() { return vfx; },
     get world() { return gameWorld; },
     get state() { return gameState; },
@@ -178,23 +196,56 @@ const AnimeFilmShader = {
   `,
 };
 
-// Build Weapon Bar DOM
+// Hotbar: the hero's 4 weapons (keys 1-4) followed by the 5 spells (keys 5-9)
+const WEAPON_ICONS = { blades: '⚔️', spear: '🔱', cannon: '💥', cryo: '❄️', shield: '🛡️' };
+function hotbarSlots() {
+  const wl = weapons ? weapons.list : WEAPONS;
+  const out = wl.map((w, i) => ({
+    slot: i,
+    kind: 'weapon',
+    key: String(i + 1),
+    icon: WEAPON_ICONS[w.type] || '⚔️',
+    name: w.name,
+    color: w.color,
+    desc: w.desc,
+  }));
+  SPELLS.forEach((s, j) => out.push({
+    slot: wl.length + j,
+    kind: 'spell',
+    key: String(wl.length + j + 1),
+    icon: s.icon,
+    name: s.name,
+    color: s.color,
+    cost: s.cost,
+    tap: s.tap,
+    charge: s.charge,
+  }));
+  return out;
+}
+
 const weaponSlotEls = [];
 function buildWeaponBar() {
   weaponBarEl.innerHTML = '';
   weaponSlotEls.length = 0;
-  for (const w of weapons ? weapons.list : WEAPONS) {
+  for (const s of hotbarSlots()) {
     const slot = document.createElement('div');
-    slot.className = 'weapon-slot';
-    slot.style.setProperty('--w-color', w.color);
+    slot.className = `weapon-slot ${s.kind === 'spell' ? 'spell-slot' : ''}`;
+    slot.style.setProperty('--w-color', s.color);
+    slot.title = s.name;
     slot.innerHTML = `
       <div class="w-top">
-        <span class="w-key">${w.key}</span>
-        <span class="w-ammo">∞</span>
+        <span class="w-key">${s.key}</span>
+        <span class="w-ammo">${s.kind === 'spell' ? `MP ${s.cost}` : '∞'}</span>
       </div>
-      <div class="w-name">${w.name}</div>
+      <div class="w-name"><span class="w-icon">${s.icon}</span><span class="w-label">${s.name}</span></div>
       <div class="w-reload-track"><div class="w-reload-fill"></div></div>
     `;
+    // tap / click a slot to equip it (phones have no number keys)
+    slot.addEventListener('pointerdown', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (gameState === 'playing') selectSlot(s.slot);
+    });
     weaponBarEl.appendChild(slot);
     weaponSlotEls.push({
       el: slot,
@@ -204,6 +255,30 @@ function buildWeaponBar() {
   }
 }
 buildWeaponBar();
+
+function isSpellSlot() {
+  return !!weapons && activeSlot >= weapons.list.length;
+}
+
+function selectSlot(i) {
+  if (!weapons || !magic) return;
+  const n = weapons.list.length + SPELLS.length;
+  i = ((i % n) + n) % n;
+  activeSlot = i;
+  const wn = weapons.list.length;
+  if (i < wn) {
+    magic.setActive(false);
+    weapons.selectWeapon(i);
+  } else {
+    magic.select(i - wn);
+    magic.setActive(true);
+    player.setEquippedWeapon(-1); // hands free for the spell orb
+  }
+  if (touch) {
+    const s = hotbarSlots()[i];
+    touch.setAttackLabel(s.icon, s.kind === 'spell' ? '施法' : '攻擊', s.color);
+  }
+}
 
 function showToast(msg) {
   const el = document.createElement('div');
@@ -257,8 +332,10 @@ function initBattle(difficulty = 'normal', heroType = 'scout') {
 
   player = new Player(scene, physWorld, gameWorld, boss, vfx, heroSculptGeo, () => {
     weapons.refillAllAmmo();
-    showToast('⚡ 補給完成！瓦斯・彈藥已全滿 +30 HP');
+    magic.refill();
+    showToast('⚡ 補給完成！瓦斯・彈藥・魔力全滿 +30 HP');
   }, heroType, captainSculptGeo);
+  player.aimAssist = touchMode;
 
   weapons = new WeaponSystem(
     scene,
@@ -276,8 +353,35 @@ function initBattle(difficulty = 'normal', heroType = 'scout') {
     LOADOUTS[player.heroType]
   );
 
+  magic = new SpellSystem({
+    scene,
+    gameWorld,
+    boss,
+    vfx,
+    player,
+    onDamagePopup: spawnDamagePopup,
+    onCameraShake: addCameraShake,
+    onImpact: (strength) => {
+      impactFlash = Math.min(1.0, Math.max(impactFlash, strength));
+      if (strength >= 0.85) hitStopTimer = 0.048;
+    },
+  });
+
+  // "Waking the meadow": grass, flowers and fireflies grow in around the town
+  meadow = new Meadow(scene, gameWorld, { mobile: touchMode });
+  meadow.setPixelRatio(renderer.getPixelRatio());
+  meadow.wake();
+
+  if (touchMode) {
+    // phones: half-size shadow map
+    scene.traverse((o) => {
+      if (o.isDirectionalLight && o.castShadow) o.shadow.mapSize.set(1024, 1024);
+    });
+  }
+
   // Rebuild weapon labels if updated
   buildWeaponBar();
+  selectSlot(0);
 
   // Cinematic Anime Post-Processing Pipeline: Bloom + Anime Color Grade / Chromatic Impact + ACES Output
   if (composer) composer.dispose();
@@ -309,6 +413,7 @@ function initBattle(difficulty = 'normal', heroType = 'scout') {
 // Start stays disabled until the meshes are in (avoids a dead click on slow connections)
 const btnStart = document.getElementById('btn-start');
 const btnStartLabel = '開始討伐！獻出心臟！';
+btnStart.textContent = '喚醒草原・載入巨人中…';
 
 // Preload high-poly seamless SDF-sculpted Boss & Hero meshes, then initialize live 3D Title backdrop!
 Promise.all([
@@ -332,7 +437,7 @@ Promise.all([
 });
 
 function requestLock() {
-  if (!canvas.requestPointerLock) return;
+  if (touchMode || !canvas.requestPointerLock) return;
   try {
     const res = canvas.requestPointerLock();
     if (res && typeof res.catch === 'function') {
@@ -357,17 +462,74 @@ function startGame() {
   startScreen.classList.add('hidden');
   pauseScreen.classList.add('hidden');
   endScreen.classList.add('hidden');
+  spellbook.close();
   hudEl.classList.remove('hidden');
+  document.body.classList.add('in-game');
+  gameState = 'playing';
+  clock.getDelta();
+  if (touchMode) {
+    touch.reset();
+    // full screen + landscape where the browser allows it (Android Chrome); silently ignored elsewhere (iPhone)
+    const de = document.documentElement;
+    if (de.requestFullscreen && !document.fullscreenElement) {
+      de.requestFullscreen({ navigationUI: 'hide' })
+        .then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'))
+        .catch(() => {});
+    }
+    showToast('🌱 草原甦醒了！準心對準高塔或巨人，按「左鉤／右鉤」飛躍！');
+  } else {
+    requestLock();
+    showToast('🌱 草原甦醒了！鎖定高塔或巨人按「右鍵」飛躍，5–9 施放魔法！');
+  }
+}
+
+function pauseGame() {
+  if (gameState !== 'playing') return;
+  gameState = 'paused';
+  sound.setGasJet(false);
+  clearPlayerInput();
+  pauseScreen.classList.remove('hidden');
+  if (document.pointerLockElement) document.exitPointerLock();
+}
+
+function resumeGame() {
+  if (gameState !== 'paused') return;
+  pauseScreen.classList.add('hidden');
   gameState = 'playing';
   clock.getDelta();
   requestLock();
-  showToast('⚔️ 鎖定高塔或巨人按「右鍵」飛躍！削弱腳踝或直取發光後頸！');
+}
+
+// Tab / 📖 book of spells: the game is frozen while it is open
+const spellbook = new Spellbook({
+  onPick: (slot) => closeBook(slot),
+  onClose: () => closeBook(),
+});
+
+function openBook() {
+  if (gameState !== 'playing') return;
+  gameState = 'book';
+  sound.setGasJet(false);
+  clearPlayerInput();
+  if (document.pointerLockElement) document.exitPointerLock();
+  spellbook.open(hotbarSlots(), activeSlot, magic.mana);
+}
+
+function closeBook(slot) {
+  if (gameState !== 'book') return;
+  if (slot !== undefined) selectSlot(slot);
+  spellbook.close();
+  gameState = 'playing';
+  clock.getDelta();
+  requestLock();
 }
 
 function finishGame(isVictory) {
   gameState = isVictory ? 'victory' : 'defeat';
   if (document.pointerLockElement) document.exitPointerLock();
   sound.setGasJet(false);
+  clearPlayerInput();
+  document.body.classList.remove('in-game');
 
   const badge = document.getElementById('end-badge');
   const title = document.getElementById('end-title');
@@ -412,32 +574,79 @@ function finishGame(isVictory) {
 document.getElementById('btn-start').addEventListener('click', startGame);
 document.getElementById('btn-restart').addEventListener('click', startGame);
 document.getElementById('btn-restart-pause').addEventListener('click', startGame);
-document.getElementById('btn-resume').addEventListener('click', () => {
-  pauseScreen.classList.add('hidden');
-  gameState = 'playing';
-  clock.getDelta();
-  requestLock();
-});
+document.getElementById('btn-resume').addEventListener('click', resumeGame);
 
 // Forget held keys/buttons. Their keyup/mouseup can be missed (pause, alt-tab), and the wires are held only while
 // their key/button is down: drop them too, or the player hangs on a wire that no release can let go of.
 function clearPlayerInput() {
+  touchAttackHeld = false;
+  if (touch) touch.reset();
+  if (magic) magic.cancel();
   if (!player) return;
   player.keys = {};
   player.mouseRight = false;
+  player.touchMove.x = 0;
+  player.touchMove.y = 0;
   player.releaseHook(0);
   player.releaseHook(1);
 }
 
 // Pointer Lock handling
 document.addEventListener('pointerlockchange', () => {
-  if (document.pointerLockElement !== canvas && gameState === 'playing') {
-    gameState = 'paused';
-    sound.setGasJet(false);
-    clearPlayerInput();
-    pauseScreen.classList.remove('hidden');
-  }
+  if (document.pointerLockElement !== canvas && gameState === 'playing') pauseGame();
 });
+// phone locked / app switched / tab hidden
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) pauseGame();
+});
+
+// On-screen controls (phones / tablets)
+if (touchMode) {
+  touch = new TouchControls(hudEl, {
+    move: (x, y) => {
+      if (!player) return;
+      player.touchMove.x = gameState === 'playing' ? x : 0;
+      player.touchMove.y = gameState === 'playing' ? y : 0;
+    },
+    look: (dx, dy) => {
+      if (gameState !== 'playing' || !player) return;
+      player.yaw -= dx;
+      player.pitch = THREE.MathUtils.clamp(player.pitch - dy, -1.15, 1.25);
+    },
+    attack: (down) => {
+      if (gameState !== 'playing' || !player) {
+        touchAttackHeld = false;
+        return;
+      }
+      touchAttackHeld = down;
+      if (down) {
+        if (isSpellSlot()) magic.press();
+        else weapons.fire(player, camera);
+      } else if (magic.charging) {
+        magic.release(camera);
+      }
+    },
+    jump: (down) => {
+      if (player) player.keys.Space = down && gameState === 'playing';
+    },
+    hook: (slot, down) => {
+      if (!player) return;
+      if (down && gameState === 'playing') {
+        if (!player.shootHook(slot, camera)) sound.playBeep(300);
+      } else {
+        player.releaseHook(slot);
+      }
+    },
+    shift: (down) => {
+      if (player) player.keys.ShiftLeft = down && gameState === 'playing';
+    },
+    pause: () => pauseGame(),
+    book: () => openBook(),
+    view: () => {
+      if (gameState === 'playing') showToast(`🎥 ${player.cycleView()}`);
+    },
+  });
+}
 // Window lost focus (also without pointer lock, e.g. the drag-to-look fallback): no keyup will arrive
 window.addEventListener('blur', () => {
   isFallbackDragging = false;
@@ -451,18 +660,25 @@ let lastPointerX = 0;
 let lastPointerY = 0;
 
 window.addEventListener('keydown', (e) => {
+  if (e.code === 'Tab') {
+    e.preventDefault();
+    if (e.repeat) return;
+    if (gameState === 'playing') openBook();
+    else if (gameState === 'book') closeBook();
+    return;
+  }
+  if (gameState === 'book') {
+    if (e.code === 'Escape' || e.code === 'KeyP') closeBook();
+    const n = /^Digit([1-9])$/.exec(e.code);
+    if (n) closeBook(Number(n[1]) - 1);
+    return;
+  }
   if (e.code === 'KeyP' || (e.code === 'Escape' && document.pointerLockElement !== canvas)) {
     if (gameState === 'playing') {
-      gameState = 'paused';
-      sound.setGasJet(false);
-      clearPlayerInput();
-      pauseScreen.classList.remove('hidden');
+      pauseGame();
       return;
     } else if (gameState === 'paused') {
-      pauseScreen.classList.add('hidden');
-      gameState = 'playing';
-      clock.getDelta();
-      requestLock();
+      resumeGame();
       return;
     }
   }
@@ -470,10 +686,14 @@ window.addEventListener('keydown', (e) => {
   if (gameState !== 'playing') return;
   player.keys[e.code] = true;
 
-  if (e.code === 'Digit1') weapons.selectWeapon(0);
-  if (e.code === 'Digit2') weapons.selectWeapon(1);
-  if (e.code === 'Digit3') weapons.selectWeapon(2);
-  if (e.code === 'Digit4') weapons.selectWeapon(3);
+  const digit = /^Digit([1-9])$/.exec(e.code);
+  if (digit) selectSlot(Number(digit[1]) - 1);
+
+  if (e.code === 'KeyV' && !e.repeat) showToast(`🎥 ${player.cycleView()}`);
+  if (e.code === 'KeyH' && !e.repeat) {
+    hudEl.classList.toggle('help-hidden');
+    showToast(hudEl.classList.contains('help-hidden') ? '說明已隱藏（H 再次顯示）' : '說明已顯示');
+  }
 
   // Dual ODM Wires: Q (left wire) and E (right wire)
   if (e.code === 'KeyQ' && !e.repeat) {
@@ -520,7 +740,8 @@ window.addEventListener('mousedown', (e) => {
   }
 
   if (e.button === 0) {
-    weapons.fire(player, camera);
+    if (isSpellSlot()) magic.press(); // charge while held, cast on release
+    else weapons.fire(player, camera);
     isFallbackDragging = true;
     lastPointerX = e.clientX;
     lastPointerY = e.clientY;
@@ -533,6 +754,10 @@ window.addEventListener('mousedown', (e) => {
 window.addEventListener('mouseup', (e) => {
   isFallbackDragging = false;
   if (!player) return;
+  if (e.button === 0 && magic && magic.charging) {
+    if (gameState === 'playing') magic.release(camera);
+    else magic.cancel();
+  }
   if (e.button === 2) {
     player.mouseRight = false;
     player.releaseHook(1);
@@ -542,8 +767,7 @@ window.addEventListener('mouseup', (e) => {
 window.addEventListener('wheel', (e) => {
   if (gameState !== 'playing') return;
   const dir = Math.sign(e.deltaY);
-  const next = (weapons.currentWeapon + dir + weapons.list.length) % weapons.list.length;
-  weapons.selectWeapon(next);
+  if (dir) selectSlot(activeSlot + dir);
 });
 
 window.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -647,6 +871,20 @@ function updateHUD(dt) {
   playerHpText.textContent = Math.ceil(player.hp);
   playerGasFill.style.width = `${(player.gas / player.maxGas) * 100}%`;
   playerGasText.textContent = `${Math.round(player.gas)}%`;
+  playerManaFill.style.width = `${(magic.mana / magic.maxMana) * 100}%`;
+  playerManaText.textContent = Math.floor(magic.mana);
+  manaTrack.classList.toggle('fizzle', magic.fizzleTimer > 0);
+
+  // spell charge ring around the crosshair (and on the phone attack button)
+  const charge = magic.charging ? Math.max(0.04, magic.chargeLevel) : 0;
+  crosshair.style.setProperty('--charge', `${Math.round(charge * 360)}deg`);
+  crosshair.style.setProperty('--charge-color', magic.spell.color);
+  crosshair.classList.toggle('charging', magic.charging);
+  crosshair.classList.toggle('charged', magic.charging && magic.chargeLevel >= 1);
+  if (touch) {
+    touch.setCharge(charge);
+    touch.setShiftLabel(player.hasActiveHook());
+  }
 
   if (player.hp < lastPlayerHp) {
     damageVignette.style.opacity = '1';
@@ -654,11 +892,23 @@ function updateHUD(dt) {
   }
   lastPlayerHp = player.hp;
 
+  // Spell slots: mana cost, cooldown sweep, dimmed when the mana isn't there
+  const wn = weapons.list.length;
+  for (let j = 0; j < SPELLS.length; j++) {
+    const sp = SPELLS[j];
+    const slot = weaponSlotEls[wn + j];
+    if (!slot) continue;
+    slot.el.classList.toggle('active', activeSlot === wn + j);
+    slot.el.classList.toggle('no-mana', magic.mana < sp.cost);
+    const cd = magic.cooldowns[j];
+    slot.reloadEl.style.width = cd > 0 ? `${(1 - cd / sp.cooldown) * 100}%` : '100%';
+  }
+
   // Weapon slots
   for (let i = 0; i < weapons.list.length; i++) {
     const w = weapons.list[i];
     const slot = weaponSlotEls[i];
-    slot.el.classList.toggle('active', weapons.currentWeapon === i);
+    slot.el.classList.toggle('active', activeSlot === i);
     if (w.type === 'shield') slot.ammoEl.textContent = player.shieldInHand ? '∞' : '↺';
     else slot.ammoEl.textContent = w.maxAmmo === Infinity ? '∞' : `${weapons.ammo[i]}/${w.maxAmmo}`;
     if (w.maxAmmo !== Infinity && weapons.ammo[i] < w.maxAmmo) {
@@ -688,6 +938,7 @@ function animate() {
     camera.lookAt(boss.root.position.x, 18, boss.root.position.z);
     boss.update(rawDt, totalTime, null, null);
     gameWorld.update(rawDt, totalTime, null);
+    meadow.update(rawDt, totalTime, null);
     composer.render();
     return;
   }
@@ -720,7 +971,11 @@ function animate() {
     gameWorld.update(dt, totalTime, player);
     boss.update(dt, totalTime, player, addCameraShake);
     player.update(dt, totalTime, camera, cameraShake);
+    // phones: holding the attack button keeps swinging / firing (the weapon cooldown sets the pace)
+    if (touchAttackHeld && !isSpellSlot()) weapons.fire(player, camera);
     weapons.update(dt);
+    magic.update(dt, camera);
+    meadow.update(dt, totalTime, player.getPosition());
     vfx.update(dt);
 
     cameraShake = Math.max(0, cameraShake - rawDt * 2.4);
@@ -741,6 +996,7 @@ function animate() {
     const dt = rawDt * 0.5;
     vfx.update(dt);
     boss.update(dt, totalTime, player, () => {});
+    meadow.update(dt, totalTime, player.getPosition());
   }
 
   composer.render();

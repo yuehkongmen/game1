@@ -145,6 +145,22 @@ function createCurvedKatanaBladeGeometry(length = 1.48) {
   return geo;
 }
 
+const AIM_CENTER_ONLY = [[0, 0]];
+// NDC offsets (x pre-divided by aspect at use): centre, then a ring of 8 at 0.05, then 8 at 0.1
+const AIM_ASSIST_OFFSETS = [[0, 0]];
+for (const r of [0.05, 0.1]) {
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    AIM_ASSIST_OFFSETS.push([Math.cos(a) * r, Math.sin(a) * r]);
+  }
+}
+
+export const CAMERA_VIEWS = [
+  { name: '標準肩後視角', dist: 5.6, height: 1.62, shoulder: 0.62 },
+  { name: '遠景視角', dist: 10.5, height: 2.6, shoulder: 0.25 },
+  { name: '近身視角', dist: 3.3, height: 1.5, shoulder: 0.55 },
+];
+
 export class Player {
   constructor(scene, physWorld, gameWorld, boss, vfx, heroBodyGeo, onSupplyRefill, heroType = 'scout', captainGeo = null) {
     this.scene = scene;
@@ -169,6 +185,17 @@ export class Player {
 
     this.keys = {};
     this.mouseRight = false;
+    this.touchMove = { x: 0, y: 0 }; // analog stick (phones): x = strafe, y = forward, -1..1
+    this.aimAssist = false; // phones: grapple aim snaps to anchors near the crosshair
+
+    // Shift with no wire out: tap = dash, hold = sprint (with a wire out it still reels in)
+    this.dashCooldown = 0;
+    this.shiftWasDown = false;
+    this.sprinting = false;
+
+    // V cycles the camera: 0 shoulder, 1 wide, 2 close
+    this.viewMode = 0;
+    this.cam = { dist: 5.6, height: 1.62, shoulder: 0.62 };
 
     this.hooks = [
       this._createHookState(),
@@ -580,22 +607,78 @@ export class Player {
   }
 
   checkAimTarget(camera) {
-    this.raycaster.setFromCamera(new THREE.Vector2(0, 0), camera);
-    this.raycaster.far = this.maxGrappleRange;
     const targets = [...this.boss.hitMeshes, ...this.gameWorld.grappleTargets];
-    const hits = this.raycaster.intersectObjects(targets, false);
-    if (hits.length > 0) {
-      const obj = hits[0].object;
-      return {
-        inRange: true,
-        isBoss: !!obj.userData.isBoss,
-        bossPart: obj.userData.bossPart || null,
-        distance: hits[0].distance,
-        point: hits[0].point,
-        object: obj,
-      };
+    this.raycaster.far = this.maxGrappleRange;
+    // direct hit first; on phones also try two rings around the crosshair so thumbs don't have to be pixel-exact
+    const offsets = this.aimAssist ? AIM_ASSIST_OFFSETS : AIM_CENTER_ONLY;
+    const ndc = new THREE.Vector2();
+    for (const [ox, oy] of offsets) {
+      ndc.set(ox / Math.max(0.5, camera.aspect), oy);
+      this.raycaster.setFromCamera(ndc, camera);
+      const hits = this.raycaster.intersectObjects(targets, false);
+      if (hits.length > 0) {
+        const obj = hits[0].object;
+        return {
+          inRange: true,
+          isBoss: !!obj.userData.isBoss,
+          bossPart: obj.userData.bossPart || null,
+          distance: hits[0].distance,
+          point: hits[0].point,
+          object: obj,
+          assisted: ox !== 0 || oy !== 0,
+        };
+      }
     }
     return { inRange: false, isBoss: false, bossPart: null, distance: 0 };
+  }
+
+  // Shift tapped with no wire out: short burst along the move direction (or facing). Free on the ground,
+  // costs gas in the air; a few frames of invulnerability.
+  dash() {
+    if (this.isDead || this.dashCooldown > 0 || this.hasActiveHook()) return false;
+    if (!this.isGrounded && this.gas < 12) return false;
+    const forward = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
+    const right = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
+    const dir = this._moveInput(forward, right);
+    if (dir.lengthSq() < 0.01) dir.copy(forward);
+    dir.normalize();
+    const v = this.body.velocity;
+    const speed = this.isGrounded ? 25 : 22;
+    v.x = dir.x * speed + v.x * 0.2;
+    v.z = dir.z * speed + v.z * 0.2;
+    if (!this.isGrounded) {
+      this.gas -= 12;
+      v.y = Math.max(v.y, 3);
+    }
+    this.dashCooldown = 0.55;
+    this.invulnTimer = Math.max(this.invulnTimer, 0.2);
+    sound.playGrappleShoot();
+    const pos = this.getPosition();
+    for (let i = 0; i < 6; i++) this.vfx.spawnGasPuff(pos.clone().add(new THREE.Vector3(0, 0.1 * i, 0)), dir);
+    return true;
+  }
+
+  cycleView() {
+    this.viewMode = (this.viewMode + 1) % CAMERA_VIEWS.length;
+    return CAMERA_VIEWS[this.viewMode].name;
+  }
+
+  _moveInput(forward, right) {
+    const moveInput = new THREE.Vector3();
+    if (this.keys['KeyW']) moveInput.add(forward);
+    if (this.keys['KeyS']) moveInput.sub(forward);
+    if (this.keys['KeyD']) moveInput.add(right);
+    if (this.keys['KeyA']) moveInput.sub(right);
+    if (moveInput.lengthSq() > 0) moveInput.normalize();
+    const tx = this.touchMove.x;
+    const ty = this.touchMove.y;
+    const tl = Math.hypot(tx, ty);
+    if (tl > 0.12) {
+      // analog stick: direction + how far it is pushed
+      moveInput.copy(forward).multiplyScalar(ty).addScaledVector(right, tx);
+      if (tl > 1) moveInput.divideScalar(tl);
+    }
+    return moveInput;
   }
 
   shootHook(slot, camera) {
@@ -644,22 +727,25 @@ export class Player {
     const forward = new THREE.Vector3(-Math.sin(this.yaw), 0, -Math.cos(this.yaw));
     const right = new THREE.Vector3(Math.cos(this.yaw), 0, -Math.sin(this.yaw));
 
-    const moveInput = new THREE.Vector3();
-    if (this.keys['KeyW']) moveInput.add(forward);
-    if (this.keys['KeyS']) moveInput.sub(forward);
-    if (this.keys['KeyD']) moveInput.add(right);
-    if (this.keys['KeyA']) moveInput.sub(right);
-    if (moveInput.lengthSq() > 0) moveInput.normalize();
+    const moveInput = this._moveInput(forward, right);
 
-    const reeling = !!(this.keys['ShiftLeft'] || this.keys['ShiftRight'] || this.mouseRight);
+    const shiftDown = !!(this.keys['ShiftLeft'] || this.keys['ShiftRight']);
+    const reeling = shiftDown || this.mouseRight;
     const boosting = !!this.keys['Space'];
     let usingGas = false;
 
+    if (this.dashCooldown > 0) this.dashCooldown -= dt;
+    if (shiftDown && !this.shiftWasDown && !this.hasActiveHook()) this.dash();
+    this.shiftWasDown = shiftDown;
+    this.sprinting = shiftDown && !this.hasActiveHook() && this.isGrounded && moveInput.lengthSq() > 0.04;
+
     if (!this.isDead) {
       if (this.isGrounded && !this.hasActiveHook()) {
-        const runSpeed = 14.5;
-        this.body.velocity.x = THREE.MathUtils.lerp(this.body.velocity.x, moveInput.x * runSpeed, Math.min(1, dt * 11));
-        this.body.velocity.z = THREE.MathUtils.lerp(this.body.velocity.z, moveInput.z * runSpeed, Math.min(1, dt * 11));
+        const runSpeed = this.sprinting ? 21 : 14.5;
+        // a fresh dash glides for ~0.2 s before normal running grip takes over again
+        const grip = this.dashCooldown > 0.35 ? 1.5 : 11;
+        this.body.velocity.x = THREE.MathUtils.lerp(this.body.velocity.x, moveInput.x * runSpeed, Math.min(1, dt * grip));
+        this.body.velocity.z = THREE.MathUtils.lerp(this.body.velocity.z, moveInput.z * runSpeed, Math.min(1, dt * grip));
         if (boosting) {
           this.body.velocity.y = 13.5;
           this.isGrounded = false;
@@ -814,7 +900,7 @@ export class Player {
 
     this.mesh.updateMatrixWorld(true);
     const upVec = new THREE.Vector3(0, 1, 0);
-    const bladeActive = this.heroType === 'scout' && (this.spinAnim > 0 || spd > 12);
+    const bladeActive = this.heroType === 'scout' && this.equippedIndex === 0 && (this.spinAnim > 0 || spd > 12);
     if (this.spinAnim > 0) {
       this.leftBladeRibbon.setColor(0xff9922, 0xd81828);
       this.rightBladeRibbon.setColor(0xffdd44, 0xe02818);
@@ -851,8 +937,13 @@ export class Player {
     // back). Movement keeps using the normal heading.
     this.frontView = THREE.MathUtils.lerp(this.frontView || 0, this.keys['KeyC'] ? 1 : 0, Math.min(1, dt * 5));
     const fv = this.frontView;
-    const shoulderOffset = right.clone().multiplyScalar(0.62 * (1 - fv));
-    const camPivot = updatedPos.clone().add(new THREE.Vector3(0, 1.62 - 0.72 * fv, 0)).add(shoulderOffset);
+    const view = CAMERA_VIEWS[this.viewMode];
+    const camLerp = Math.min(1, dt * 4);
+    this.cam.dist = THREE.MathUtils.lerp(this.cam.dist, view.dist, camLerp);
+    this.cam.height = THREE.MathUtils.lerp(this.cam.height, view.height, camLerp);
+    this.cam.shoulder = THREE.MathUtils.lerp(this.cam.shoulder, view.shoulder, camLerp);
+    const shoulderOffset = right.clone().multiplyScalar(this.cam.shoulder * (1 - fv));
+    const camPivot = updatedPos.clone().add(new THREE.Vector3(0, this.cam.height - 0.72 * fv, 0)).add(shoulderOffset);
     const camYaw = this.yaw + Math.PI * fv;
     const camPitch = THREE.MathUtils.lerp(this.pitch, 0.1, fv);
     const camOffset = new THREE.Vector3(
@@ -860,7 +951,7 @@ export class Player {
       -Math.sin(camPitch),
       Math.cos(camYaw) * Math.cos(camPitch)
     );
-    const camDist = 5.6 - 2.0 * fv;
+    const camDist = THREE.MathUtils.lerp(this.cam.dist, 3.6, fv);
     const desiredCamPos = camPivot.clone().addScaledVector(camOffset, camDist);
     desiredCamPos.y = Math.max(0.95, desiredCamPos.y);
 

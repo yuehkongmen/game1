@@ -342,6 +342,84 @@ class SoundEngine {
     osc.stop(now + 0.32);
   }
 
+  // ---- Magic (Small Magic style spells) ----
+  _tone(type, f0, f1, dur, vol, delay = 0) {
+    const now = this.ctx.currentTime + delay;
+    const osc = this.ctx.createOscillator();
+    const g = this.ctx.createGain();
+    osc.type = type;
+    osc.frequency.setValueAtTime(f0, now);
+    osc.frequency.exponentialRampToValueAtTime(f1, now + dur);
+    g.gain.setValueAtTime(vol, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    osc.connect(g).connect(this.ctx.destination);
+    osc.start(now);
+    osc.stop(now + dur + 0.02);
+  }
+
+  _noiseBurst(dur, freq, q, vol, type = 'bandpass', delay = 0) {
+    const now = this.ctx.currentTime + delay;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this._noiseBuffer(dur);
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = type;
+    filter.frequency.setValueAtTime(freq, now);
+    filter.Q.value = q;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(vol, now);
+    g.gain.exponentialRampToValueAtTime(0.001, now + dur);
+    src.connect(filter).connect(g).connect(this.ctx.destination);
+    src.start(now);
+  }
+
+  // bright little chime arpeggio (star bolts, spell ready)
+  playSparkle(pitch = 1) {
+    if (!this.ctx || this.muted) return;
+    [1318.5, 1760, 2349.3].forEach((f, i) => this._tone('triangle', f * pitch, f * pitch * 1.02, 0.16, 0.07, i * 0.035));
+  }
+
+  playFireCast(scale = 1) {
+    if (!this.ctx || this.muted) return;
+    this._noiseBurst(0.32 * scale, 700, 0.8, 0.2);
+    this._tone('sawtooth', 220, 90, 0.28 * scale, 0.08);
+  }
+
+  playThunder(scale = 1) {
+    if (!this.ctx || this.muted) return;
+    this._noiseBurst(0.12, 5200, 0.6, 0.3, 'highpass');
+    this._noiseBurst(0.9 * scale, 260, 0.5, 0.42, 'lowpass', 0.03);
+    this._tone('square', 180, 40, 0.5, 0.08, 0.02);
+  }
+
+  playWhoosh(up = false) {
+    if (!this.ctx || this.muted) return;
+    const now = this.ctx.currentTime;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this._noiseBuffer(0.5);
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.Q.value = 1.1;
+    filter.frequency.setValueAtTime(up ? 400 : 1600, now);
+    filter.frequency.exponentialRampToValueAtTime(up ? 2600 : 500, now + 0.42);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.001, now);
+    g.gain.exponentialRampToValueAtTime(0.24, now + 0.06);
+    g.gain.exponentialRampToValueAtTime(0.001, now + 0.46);
+    src.connect(filter).connect(g).connect(this.ctx.destination);
+    src.start(now);
+  }
+
+  playHeal() {
+    if (!this.ctx || this.muted) return;
+    [523.25, 659.25, 783.99, 1046.5, 1318.5].forEach((f, i) => this._tone('sine', f, f, 0.42, 0.08, i * 0.07));
+  }
+
+  // soft rising hum while a spell is held; level 0..1
+  playChargeTick(level) {
+    if (!this.ctx || this.muted) return;
+    this._tone('sine', 300 + level * 600, 320 + level * 640, 0.09, 0.035);
+  }
+
   playVictory() {
     if (!this.ctx || this.muted) return;
     const now = this.ctx.currentTime;

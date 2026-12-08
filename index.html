@@ -2,7 +2,11 @@
 <html lang="zh-Hant">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="theme-color" content="#0b1020" />
     <title>進擊吧！討伐針織大魔王 — 3D 物理立體機動動作遊戲</title>
   </head>
   <body>
@@ -51,6 +55,7 @@
         <div class="ch-ring"></div>
         <div class="ch-dot"></div>
         <div class="ch-label" id="ch-label"></div>
+        <div class="ch-charge"></div>
       </div>
 
       <!-- Bottom Left: Scout HP, Gas & Speedometer -->
@@ -77,16 +82,25 @@
           <div class="bar-track gas-track">
             <div class="bar-fill gas-fill" id="player-gas-fill"></div>
           </div>
+          <div class="vital-row">
+            <span>魔力 MP</span>
+            <span id="player-mana-text">100</span>
+          </div>
+          <div class="bar-track mana-track" id="mana-track">
+            <div class="bar-fill mana-fill" id="player-mana-fill"></div>
+          </div>
         </div>
       </div>
 
-      <!-- Bottom Right: 4 Weapons Hotbar -->
+      <!-- Bottom Right: hotbar (4 weapons + 5 spells) -->
       <div id="weapon-bar"></div>
 
       <!-- Top Right Quick Tips -->
       <div id="mini-help">
-        <div><b>右鍵 / Q / E</b> 鉤索擺盪　<b>Shift</b> 高速拉近</div>
-        <div><b>Space</b> 瓦斯噴射　<b>左鍵</b> 攻擊　<b>1-4</b> 換武器　<b>ESC</b> 暫停</div>
+        <div><b>右鍵 / Q / E</b> 鉤索擺盪　<b>Shift</b> 拉近／衝刺・疾跑</div>
+        <div><b>Space</b> 瓦斯噴射　<b>左鍵</b> 攻擊・按住集氣施法</div>
+        <div><b>1-4</b> 武器　<b>5-9</b> 法術　<b>Tab</b> 法術書　<b>V</b> 視角</div>
+        <div><b>P</b> 暫停　<b>H</b> 隱藏說明</div>
       </div>
 
       <!-- Toast Notifications -->
@@ -104,18 +118,29 @@
           <div class="eyebrow">3D PHYSICS ENGINE · ATTACK ON BOSS</div>
           <h1>進擊吧！討伐針織大魔王</h1>
           <p class="subtitle">
-            化身 1.8 公尺調查兵團精銳，駕馭真實 3D 物理立體機動裝置在城鎮高塔間高速擺盪，
-            善用四種武器削弱腳踝讓 32 公尺巨型大魔王跪地，直取<strong>後頸弱點</strong>！
+            化身 1.8 公尺調查兵團精銳，駕馭真實 3D 物理立體機動裝置在城鎮高塔與甦醒的草原間高速擺盪，
+            用四種武器與五道魔法削弱腳踝讓 32 公尺巨型大魔王跪地，直取<strong>後頸弱點</strong>！
           </p>
 
-          <div class="controls-grid">
+          <div class="controls-grid desk-only">
             <div class="ctrl-item"><kbd>WASD</kbd> 移動 / 空中轉向</div>
             <div class="ctrl-item"><kbd>右鍵</kbd> / <kbd>Q</kbd><kbd>E</kbd> 雙鉤索抓取</div>
-            <div class="ctrl-item"><kbd>Shift</kbd> 高速瓦斯捲線</div>
+            <div class="ctrl-item"><kbd>Shift</kbd> 鉤住時捲線；沒鉤時點＝衝刺、按住＝疾跑</div>
             <div class="ctrl-item"><kbd>Space</kbd> 跳躍 / 空中瓦斯噴射</div>
-            <div class="ctrl-item"><kbd>左鍵</kbd> 斬擊 / 發射武器</div>
-            <div class="ctrl-item"><kbd>1-4</kbd> / 滾輪 切換四種武器</div>
-            <div class="ctrl-item"><kbd>C</kbd> 按住看主角正面</div>
+            <div class="ctrl-item"><kbd>左鍵</kbd> 斬擊・射擊；法術：點＝施法、按住＝集氣</div>
+            <div class="ctrl-item"><kbd>1-4</kbd> 武器 <kbd>5-9</kbd> 法術 / 滾輪切換</div>
+            <div class="ctrl-item"><kbd>Tab</kbd> 法術書　<kbd>V</kbd> 切換視角</div>
+            <div class="ctrl-item"><kbd>P</kbd> 暫停　<kbd>H</kbd> 隱藏說明　<kbd>C</kbd> 看正面</div>
+          </div>
+          <div class="controls-grid touch-only">
+            <div class="ctrl-item"><kbd>左半邊</kbd> 拖曳＝移動搖桿</div>
+            <div class="ctrl-item"><kbd>右半邊</kbd> 拖曳＝轉動視角</div>
+            <div class="ctrl-item"><kbd>左鉤</kbd><kbd>右鉤</kbd> 按住射出鉤索（會自動吸附準心附近）</div>
+            <div class="ctrl-item"><kbd>攻擊</kbd> 按住連續攻擊；法術按住集氣，可邊按邊拖曳瞄準</div>
+            <div class="ctrl-item"><kbd>跳/噴射</kbd> 按住空中噴射</div>
+            <div class="ctrl-item"><kbd>衝刺/捲線</kbd> 鉤住時捲線，沒鉤時衝刺</div>
+            <div class="ctrl-item">點下方圖示切換武器與法術・📖 法術書・🎥 視角</div>
+            <div class="ctrl-item">建議橫放手機遊玩</div>
           </div>
 
           <div class="hero-row">
@@ -180,6 +205,13 @@
           <button id="btn-restart" class="btn-primary">再戰一場</button>
         </div>
       </div>
+    </div>
+
+    <!-- phones held upright during a battle -->
+    <div id="rotate-hint">
+      <div class="rotate-icon">📱</div>
+      <div>請將手機橫放遊玩</div>
+      <small>橫向畫面才放得下搖桿與按鈕</small>
     </div>
 
     <script type="module" src="/src/main.js"></script>
