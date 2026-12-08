@@ -1629,3 +1629,141 @@ body.touch .toast {
     font-size: 22px;
   }
 }
+
+/* ---------- Home-screen install tip & short (browser-bar squeezed) phone screens ---------- */
+.install-tip {
+  margin: -4px 0 14px;
+  padding: 9px 12px;
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: #dfe9f7;
+  background: rgba(229, 155, 255, 0.1);
+  border: 1px dashed rgba(229, 155, 255, 0.5);
+  border-radius: 10px;
+}
+
+.install-tip b {
+  color: #f1c8ff;
+}
+
+body.standalone .install-tip {
+  display: none !important;
+}
+
+/* landscape phone with the browser's bars still showing: everything a notch smaller */
+@media (max-height: 380px) {
+  body.touch .t-attack {
+    width: 76px;
+    height: 76px;
+    right: calc(14px + env(safe-area-inset-right));
+    bottom: 12px;
+  }
+  body.touch .t-attack .ti {
+    font-size: 26px;
+  }
+  body.touch .t-attack::after {
+    -webkit-mask: radial-gradient(circle, transparent 42px, #000 43px);
+    mask: radial-gradient(circle, transparent 42px, #000 43px);
+  }
+  body.touch .t-jump {
+    width: 56px;
+    height: 56px;
+    right: calc(100px + env(safe-area-inset-right));
+    bottom: 8px;
+  }
+  body.touch .t-shift {
+    width: 48px;
+    height: 48px;
+    right: calc(98px + env(safe-area-inset-right));
+    bottom: 74px;
+  }
+  body.touch .t-hookR {
+    width: 52px;
+    height: 52px;
+    right: calc(12px + env(safe-area-inset-right));
+    bottom: 100px;
+  }
+  body.touch .t-hookL {
+    width: 52px;
+    height: 52px;
+    right: calc(72px + env(safe-area-inset-right));
+    bottom: 136px;
+  }
+  body.touch .tbtn .ti {
+    font-size: 18px;
+  }
+  body.touch .tbtn .tl {
+    font-size: 9px;
+    margin-top: 1px;
+  }
+  body.touch .tsm {
+    width: 36px;
+    height: 36px;
+    font-size: 16px;
+    border-radius: 10px;
+  }
+  body.touch .t-top {
+    gap: 6px;
+    top: calc(6px + env(safe-area-inset-top));
+  }
+  body.touch #player-hud {
+    top: calc(5px + env(safe-area-inset-top));
+    padding: 4px 7px;
+  }
+  body.touch .vital-bars {
+    width: min(120px, 20vw);
+  }
+  body.touch .vital-row {
+    font-size: 8.5px;
+    margin-bottom: 1px;
+  }
+  body.touch .hp-track,
+  body.touch .gas-track,
+  body.touch .mana-track {
+    height: 5px;
+    margin-bottom: 3px;
+  }
+  body.touch #boss-hud {
+    top: calc(5px + env(safe-area-inset-top));
+    width: min(360px, 40vw);
+    padding: 4px 8px;
+  }
+  body.touch .boss-avatar-wrap {
+    width: 24px;
+    height: 24px;
+  }
+  body.touch .stagger-row {
+    margin-top: 2px;
+  }
+  body.touch #weapon-bar {
+    bottom: calc(5px + env(safe-area-inset-bottom));
+    left: calc(50% - 70px);
+    gap: 3px;
+  }
+  body.touch .weapon-slot {
+    width: 32px;
+    padding: 3px 1px 2px;
+    border-radius: 8px;
+  }
+  body.touch .w-icon {
+    font-size: 15px;
+  }
+  body.touch .w-name {
+    margin-bottom: 2px;
+  }
+  body.touch #toast-area {
+    top: 48px;
+  }
+  body.touch .t-joy {
+    width: 108px;
+    height: 108px;
+    margin: -54px 0 0 -54px;
+  }
+  body.touch .t-joy-hint {
+    font-size: 10.5px;
+    padding: 6px 9px;
+  }
+  body.touch .ch-label {
+    font-size: 10px;
+  }
+}

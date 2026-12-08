@@ -9,6 +9,40 @@ export function detectTouchMode() {
   return !!coarse || (navigator.maxTouchPoints > 0 && !(window.matchMedia && window.matchMedia('(pointer: fine)').matches));
 }
 
+// launched from a home-screen icon (no browser bars)
+export function isStandalone() {
+  const mm = (q) => window.matchMedia && window.matchMedia(q).matches;
+  return mm('(display-mode: fullscreen)') || mm('(display-mode: standalone)') || navigator.standalone === true;
+}
+
+export function fullscreenSupported() {
+  const de = document.documentElement;
+  return !!(document.fullscreenEnabled || document.webkitFullscreenEnabled) && !!(de.requestFullscreen || de.webkitRequestFullscreen);
+}
+
+export function isFullscreen() {
+  return !!(document.fullscreenElement || document.webkitFullscreenElement);
+}
+
+// full screen + landscape lock where the browser allows it (Android Chrome, iPad); a no-op elsewhere
+export function enterFullscreen() {
+  if (isFullscreen() || !fullscreenSupported()) return;
+  const de = document.documentElement;
+  const req = de.requestFullscreen ? de.requestFullscreen({ navigationUI: 'hide' }) : de.webkitRequestFullscreen();
+  Promise.resolve(req)
+    .then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'))
+    .catch(() => {});
+}
+
+export function toggleFullscreen() {
+  if (isFullscreen()) {
+    const exit = document.exitFullscreen || document.webkitExitFullscreen;
+    if (exit) Promise.resolve(exit.call(document)).catch(() => {});
+  } else {
+    enterFullscreen();
+  }
+}
+
 const STICK_RADIUS = 58;
 const LOOK_SENS = 0.0058;
 
@@ -33,6 +67,7 @@ export class TouchControls {
       <button class="tbtn t-hookL" data-act="hookL"><span class="ti">↖</span><span class="tl">左鉤</span></button>
       <button class="tbtn t-hookR" data-act="hookR"><span class="ti">↗</span><span class="tl">右鉤</span></button>
       <div class="t-top">
+        <button class="tsm t-fs" data-act="fullscreen" aria-label="全螢幕">⛶</button>
         <button class="tsm" data-act="view" aria-label="切換視角">🎥</button>
         <button class="tsm" data-act="book" aria-label="法術書">📖</button>
         <button class="tsm" data-act="pause" aria-label="暫停">⏸</button>
@@ -55,6 +90,9 @@ export class TouchControls {
     this._bindTap('pause', () => h.pause());
     this._bindTap('book', () => h.book());
     this._bindTap('view', () => h.view());
+    this._bindTap('fullscreen', () => h.fullscreen());
+    // iPhone Safari has no page full screen: the button only shows where it can work
+    if (!fullscreenSupported() || isStandalone()) root.querySelector('.t-fs').classList.add('hidden');
   }
 
   setAttackLabel(icon, label, color) {

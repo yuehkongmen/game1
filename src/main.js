@@ -15,12 +15,13 @@ import { VFXSystem, WeaponSystem, WEAPONS, LOADOUTS } from './weapons.js';
 import { loadSculptGeometry } from './animeShader.js';
 import { SpellSystem, SPELLS } from './magic.js';
 import { Meadow } from './meadow.js';
-import { TouchControls, detectTouchMode } from './touch.js';
+import { TouchControls, detectTouchMode, enterFullscreen, toggleFullscreen, isStandalone } from './touch.js';
 import { Spellbook } from './spellbook.js';
 
 // Phones / tablets get on-screen controls, a lighter renderer and grapple aim assist (?touch=1 / ?touch=0 forces it)
 const touchMode = detectTouchMode();
 if (touchMode) document.body.classList.add('touch');
+if (isStandalone()) document.body.classList.add('standalone');
 
 // DOM References
 const canvas = document.getElementById('game-canvas');
@@ -469,13 +470,8 @@ function startGame() {
   clock.getDelta();
   if (touchMode) {
     touch.reset();
-    // full screen + landscape where the browser allows it (Android Chrome); silently ignored elsewhere (iPhone)
-    const de = document.documentElement;
-    if (de.requestFullscreen && !document.fullscreenElement) {
-      de.requestFullscreen({ navigationUI: 'hide' })
-        .then(() => screen.orientation && screen.orientation.lock && screen.orientation.lock('landscape'))
-        .catch(() => {});
-    }
+    // full screen + landscape where the browser allows it (Android Chrome, iPad); iPhone needs the home-screen icon
+    if (!isStandalone()) enterFullscreen();
     showToast('🌱 草原甦醒了！準心對準高塔或巨人，按「左鉤／右鉤」飛躍！');
   } else {
     requestLock();
@@ -645,6 +641,7 @@ if (touchMode) {
     view: () => {
       if (gameState === 'playing') showToast(`🎥 ${player.cycleView()}`);
     },
+    fullscreen: () => toggleFullscreen(),
   });
 }
 // Window lost focus (also without pointer lock, e.g. the drag-to-look fallback): no keyup will arrive
