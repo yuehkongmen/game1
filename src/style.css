@@ -2182,7 +2182,7 @@ body.touch .bk-text {
     top: calc(76px + env(safe-area-inset-top));
   }
   body.touch #story-bark {
-    top: calc(50px + env(safe-area-inset-top));
+    top: calc(64px + env(safe-area-inset-top));
   }
   #story-overlay.cinematic .sb-bar {
     height: 6vh;
@@ -2332,4 +2332,137 @@ body.touch #tier-badge {
     right: calc(160px + env(safe-area-inset-right));
     bottom: 100px;
   }
+}
+
+
+/* =====================================================================
+   Phone browser chrome: no zoom, and (iPhone Safari) one swipe folds the toolbar away
+   ===================================================================== */
+html {
+  touch-action: manipulation; /* no double-tap zoom anywhere */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* the page itself scrolls a little so Safari can fold its bars; the game stays pinned to the screen */
+html.swipe-fs {
+  height: auto;
+  overflow-x: hidden;
+  overflow-y: auto;
+}
+
+html.swipe-fs body {
+  height: auto;
+  min-height: calc(100vh + 260px);
+  overflow: visible;
+}
+
+html.swipe-fs #game-canvas {
+  position: fixed;
+  left: 0;
+  top: 0;
+}
+
+/* menus and dialogue must not drag the page back up (that would bring the toolbar back) */
+html.swipe-fs .modal-backdrop > div,
+html.swipe-fs .book-card {
+  overscroll-behavior: contain;
+}
+
+html.swipe-fs #story-overlay,
+html.swipe-fs #story-overlay * {
+  touch-action: none;
+}
+
+#swipe-fs {
+  position: fixed;
+  inset: 0;
+  z-index: 90;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(6, 9, 16, 0.74);
+  -webkit-backdrop-filter: blur(3px);
+  backdrop-filter: blur(3px);
+  touch-action: pan-y;
+  text-align: center;
+}
+
+.sf-card {
+  padding: 12px 22px;
+  max-width: 92vw;
+}
+
+.sf-arrow {
+  font-size: 42px;
+  line-height: 1;
+  color: #ffd866;
+  text-shadow: 0 0 18px rgba(255, 216, 102, 0.6);
+  animation: sf-bob 1.1s ease-in-out infinite;
+}
+
+@keyframes sf-bob {
+  0%,
+  100% {
+    transform: translateY(12px);
+    opacity: 0.45;
+  }
+  50% {
+    transform: translateY(-10px);
+    opacity: 1;
+  }
+}
+
+.sf-title {
+  margin-top: 8px;
+  font-size: 21px;
+  font-weight: 900;
+  letter-spacing: 1px;
+}
+
+.sf-sub {
+  margin-top: 4px;
+  font-size: 13px;
+  color: #b9c7de;
+}
+
+.sf-tip {
+  margin-top: 10px;
+  font-size: 11.5px;
+  color: #ead0ff;
+}
+
+.sf-skip {
+  margin-top: 12px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 800;
+  color: #dfe9f7;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  border-radius: 999px;
+  padding: 6px 20px;
+}
+
+/* the page got zoomed anyway: let the fingers reach the page so a pinch can undo it */
+#zoom-note {
+  position: fixed;
+  left: 0;
+  top: 0;
+  z-index: 95;
+  transform-origin: 50% 0;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(24, 12, 34, 0.9);
+  border: 1px solid #ffd866;
+  color: #fff3c4;
+  font-size: 12px;
+  font-weight: 800;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+html.zoomed body.touch #touch-ui,
+html.zoomed body.touch #touch-ui * {
+  pointer-events: none !important;
 }

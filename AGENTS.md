@@ -23,6 +23,10 @@
   localStorage `titanBoss.map`, `?map=taipei`). Story mode always uses the meadow town. Loose props (`dynamicBodies`) remember
   their start (`home`) for R / `resetDynamics()`. City Mage controls: Shift / air double-Space = blink (`player.blink`),
   F = mana shield (`magic.filterDamage` via `player.damageFilter`), Z / X = spell tiers (`TIERS` in magic.js).
+- `src/viewport.js`: phone browser chrome. Blocks Safari pinch / double-tap zoom (a zoomed page pushed the thumb buttons
+  off-screen), shows a pinch-back note if it zooms anyway. iPhone (no full-screen API, not home-screen): `html.swipe-fs`
+  makes the page scroll a little (game layers are `position: fixed`) and `ensureRoom()` asks for one swipe up before
+  start / resume so Safari folds its toolbar. `?bars=1` forces the prompt for testing.
 - 台積電隊長 is a hidden hero: unlocked by beating the boss on 魔王降臨 (nightmare), stored in localStorage
   `titanBoss.captainUnlocked`. While locked the title screen must not show his name or portrait.
 - Keep changes small and focused; another agent may be editing the repo.

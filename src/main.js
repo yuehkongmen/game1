@@ -21,6 +21,7 @@ import { DAYLIGHT } from './daylight.js';
 import { StoryDirector, getStoryProgress } from './story.js';
 import { TaipeiWorld } from './taipei.js';
 import { TIERS } from './magic.js';
+import { setupViewport, ensureRoom } from './viewport.js';
 
 // Stage: 草原小鎮 (meadow) or 台北市 (taipei); remembered, ?map=taipei forces it. Story mode always uses the meadow.
 const MAP_KEY = 'titanBoss.map';
@@ -43,6 +44,8 @@ const touchMode = detectTouchMode();
 const lowQuality = new URLSearchParams(location.search).get('quality') === 'low';
 if (touchMode) document.body.classList.add('touch');
 if (isStandalone()) document.body.classList.add('standalone');
+// no page zoom on phones; iPhone Safari: a swipe folds the toolbar away before battle
+setupViewport({ touch: touchMode });
 
 // DOM References
 const canvas = document.getElementById('game-canvas');
@@ -557,6 +560,11 @@ function requestLock() {
 let lastStart = { mode: 'quick', chapter: 3 };
 function startGame(opts) {
   if (!bossSculptGeo) return;
+  sound.init(); // inside the tap, before any swipe prompt (iOS only unlocks audio on a tap)
+  ensureRoom(() => launchGame(opts));
+}
+
+function launchGame(opts) {
   const run = opts && opts.mode ? opts : lastStart;
   lastStart = run;
   sound.init();
@@ -663,6 +671,12 @@ function pauseGame() {
 
 function resumeGame() {
   if (gameState !== 'paused') return;
+  ensureRoom(() => {
+    if (gameState === 'paused') unpause();
+  });
+}
+
+function unpause() {
   pauseScreen.classList.add('hidden');
   gameState = 'playing';
   clock.getDelta();
