@@ -4,6 +4,7 @@ import { sound } from './audio.js';
 import { createSurveyBannerTexture } from './textures.js';
 import { createAnimeMaterial, addAnimeOutline, MotionRibbon } from './animeShader.js';
 import { createWaferShield, createCaptainMesh } from './captain.js';
+import { createMageMesh } from './mage.js';
 
 // Sculpted Split-Tail Swallowtail Haori Panels (graceful curved cloth panels that part in the middle
 // so the sculpted waist, pleated Hakama, and hip-mounted curved ODM cylinders NEVER clip or look like a lampshade!)
@@ -223,12 +224,16 @@ export class Player {
     this.physWorld.addBody(this.body);
 
     this.weaponModels = [];
-    // 'scout' = the original corps hero; 'captain' = 台積電隊長 (throws his wafer shield, weapon slot 0)
-    this.heroType = heroType === 'captain' && captainGeo ? 'captain' : 'scout';
+    // 'scout' = the original corps hero; 'captain' = 台積電隊長 (throws his wafer shield, weapon slot 0);
+    // 'mage' = 星見魔導士 (flies instead of using wires; bolts + star beam live in mage.js)
+    this.heroType = heroType === 'captain' && captainGeo ? 'captain' : heroType === 'mage' ? 'mage' : 'scout';
     this.shieldInHand = true;
     this.equippedIndex = 0;
     this.throwAnim = 0;
+    this.flying = false;
+    this.castKick = 0;
     if (this.heroType === 'captain') this._buildCaptain(captainGeo);
+    else if (this.heroType === 'mage') this._buildMage();
     else this._buildSeamlessAnimeHero();
 
     this.leftBladeRibbon = new MotionRibbon(scene, 24, 0.42, 0x38dcff, 0.94);
@@ -543,6 +548,74 @@ export class Player {
     this._updateShieldVisual();
   }
 
+  _buildMage() {
+    const m = createMageMesh(this.vfx.glowTex);
+    this.mesh = m.group;
+    this.mage = m;
+    this.cloak = m.cape;
+    this.cloakBasePos = m.capeBase;
+    this.weaponModels = []; // the staff is always in hand
+    this.bladeTips = [m.armL.hand, m.armR.hand];
+    this.scene.add(this.mesh);
+  }
+
+  // world position of the staff's star crystal (where bolts and the beam start)
+  getStaffTip() {
+    if (this.mage) return this.mage.crystal.getWorldPosition(new THREE.Vector3());
+    return this.getPosition().add(new THREE.Vector3(0, 0.9, 0));
+  }
+
+  // 飛行: Space takes off / rises, move keys steer along the camera (look down + forward = dive), Shift boosts.
+  // Flying spends the 飛行魔力 bar (player.gas); empty = you drop. Lands by touching ground or a roof.
+  _mageMove(dt, camera, moveInput, forward, right, shiftDown, spaceDown) {
+    const v = this.body.velocity;
+    const moving = moveInput.lengthSq() > 0.02;
+    if (!this.flying) {
+      const runSpeed = shiftDown ? 18 : 13;
+      const grip = this.isGrounded ? 11 : 2.5;
+      v.x = THREE.MathUtils.lerp(v.x, moveInput.x * runSpeed, Math.min(1, dt * grip));
+      v.z = THREE.MathUtils.lerp(v.z, moveInput.z * runSpeed, Math.min(1, dt * grip));
+      if (spaceDown && !this.spaceWasDownMage && this.gas > 12) {
+        this.flying = true;
+        v.y = Math.max(v.y, 9);
+        this.isGrounded = false;
+        sound.playWhoosh(true);
+        this.vfx.spawnShockwave(this.getPosition().add(new THREE.Vector3(0, -0.8, 0)), 0x9ff4ff, 5);
+      }
+      const regen = this.isGrounded ? 24 : 6;
+      this.gas = Math.min(this.maxGas, this.gas + regen * dt);
+    } else {
+      const look = new THREE.Vector3();
+      camera.getWorldDirection(look);
+      const f = moveInput.dot(forward);
+      const r = moveInput.dot(right);
+      const boost = shiftDown && moving;
+      const speed = boost ? 27 : 16;
+      const tgt = new THREE.Vector3().addScaledVector(look, f * speed).addScaledVector(right, r * speed);
+      if (spaceDown) tgt.y += 11;
+      const k = Math.min(1, dt * 3.2);
+      v.x = THREE.MathUtils.lerp(v.x, tgt.x, k);
+      v.y = THREE.MathUtils.lerp(v.y, tgt.y, k) + 24 * dt; // cancel the world's gravity: hover
+      v.z = THREE.MathUtils.lerp(v.z, tgt.z, k);
+      if (this.body.position.y > 70 && v.y > 0) v.y = 0;
+
+      const drain = boost ? 14 : moving || spaceDown ? 6.5 : 2.5;
+      this.gas = Math.max(0, this.gas - drain * dt);
+      if (moving && Math.random() < (boost ? 0.9 : 0.45)) {
+        const p = this.getPosition().add(new THREE.Vector3((Math.random() - 0.5) * 0.5, -0.5, (Math.random() - 0.5) * 0.5));
+        this.vfx._spawnSprite(p, Math.random() < 0.6 ? 0x9ff4ff : 0xc7a6ff, 0.32, new THREE.Vector3(0, -0.6, 0), 0.5, 0, -0.4);
+      }
+      if (this.gas <= 0) {
+        this.flying = false; // out of flight mana: drop
+        sound.playBeep(320);
+      } else if (this.isGrounded && !spaceDown && v.y < 0.6) {
+        this.flying = false; // touched down
+      }
+    }
+    this.spaceWasDownMage = spaceDown;
+    sound.setGasJet(false);
+  }
+
   _updateShieldVisual() {
     if (!this.heldShield) return;
     this.heldShield.visible = this.shieldInHand && this.equippedIndex === 0;
@@ -711,7 +784,7 @@ export class Player {
   }
 
   shootHook(slot, camera) {
-    if (this.isDead) return false;
+    if (this.isDead || this.heroType === 'mage') return false;
     const aim = this.checkAimTarget(camera);
     if (!aim.inRange) return false;
 
@@ -766,18 +839,21 @@ export class Player {
     if (this.dashCooldown > 0) this.dashCooldown -= dt;
     this.clockT += dt;
     if (this.isGrounded || this.hasActiveHook()) this.airBlinks = 2;
-    if (shiftDown && !this.shiftWasDown && !this.hasActiveHook()) this.blink();
+    const mage = this.heroType === 'mage';
+    if (shiftDown && !this.shiftWasDown && !this.hasActiveHook() && !mage) this.blink();
     this.shiftWasDown = shiftDown;
     // Space twice quickly in the air = blink as well (holding it still burns gas)
     const spaceDown = !!this.keys['Space'];
     if (spaceDown && !this.spaceWasDown) {
-      if (!this.isGrounded && !this.hasActiveHook() && this.clockT - this.lastSpaceTap < 0.3) this.blink();
+      if (!mage && !this.isGrounded && !this.hasActiveHook() && this.clockT - this.lastSpaceTap < 0.3) this.blink();
       this.lastSpaceTap = this.clockT;
     }
     this.spaceWasDown = spaceDown;
     this.sprinting = shiftDown && !this.hasActiveHook() && this.isGrounded && moveInput.lengthSq() > 0.04;
 
-    if (!this.isDead) {
+    if (!this.isDead && mage) {
+      this._mageMove(dt, camera, moveInput, forward, right, shiftDown, spaceDown);
+    } else if (!this.isDead) {
       if (this.isGrounded && !this.hasActiveHook()) {
         const runSpeed = this.sprinting ? 21 : 14.5;
         // a fresh dash glides for ~0.2 s before normal running grip takes over again
@@ -911,6 +987,19 @@ export class Player {
       this.mesh.rotation.x = 0.36;
     } else {
       this.mesh.rotation.x = this.isGrounded ? 0 : THREE.MathUtils.clamp(-spd * 0.015, -0.45, 0);
+    }
+
+    if (this.mage) {
+      const m = this.mage;
+      if (this.flying) this.mesh.position.y += Math.sin(time * 2.6) * 0.07;
+      m.aura.material.opacity = THREE.MathUtils.lerp(m.aura.material.opacity, this.flying ? 0.6 : 0, Math.min(1, dt * 6));
+      m.aura.rotation.z = time * 1.4;
+      m.crystal.rotation.y = time * 2.2;
+      m.crystal.position.y = 0.1 + Math.sin(time * 3) * 0.02;
+      if (m.halo) m.halo.material.opacity = 0.6 + Math.sin(time * 5) * 0.15 + this.castKick * 1.2;
+      if (this.castKick > 0) this.castKick = Math.max(0, this.castKick - dt);
+      // staff thrust forward on each cast
+      m.armR.pivot.rotation.x = -0.62 - this.castKick * 2.2;
     }
 
     if (this.throwAnim > 0) {

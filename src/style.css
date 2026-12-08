@@ -2507,3 +2507,42 @@ body.touch.cover-on .mode-row {
   background: rgba(20, 13, 17, 0.96);
   box-shadow: 0 -12px 22px rgba(20, 13, 17, 0.9);
 }
+
+/* =====================================================================
+   星見魔導士 (src/mage.js): her own help lines, no spell / wire / shield / tier controls
+   ===================================================================== */
+.mage-only {
+  display: none;
+}
+
+body.hero-mage #mini-help .mage-only {
+  display: block;
+}
+
+body.hero-mage #mini-help .not-mage,
+body.hero-mage #touch-ui .t-hookL,
+body.hero-mage #touch-ui .t-shield,
+body.hero-mage #touch-ui .t-tier,
+body.hero-mage #touch-ui [data-act='book'],
+body.hero-mage .mana-track,
+body.hero-mage .mana-row {
+  display: none;
+}
+
+body.hero-mage .gas-fill {
+  background: linear-gradient(90deg, #6f7dff, #9ff4ff);
+}
+
+body.hero-mage #tier-badge {
+  display: none;
+}
+
+/* three heroes: two per line where the card is narrow, the locked one wraps below */
+.hero-row {
+  flex-wrap: wrap;
+  gap: 10px 14px;
+}
+
+.hero-opt {
+  flex: 1 1 210px;
+}

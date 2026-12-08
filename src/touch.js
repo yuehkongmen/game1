@@ -114,6 +114,21 @@ export class TouchControls {
     btn.querySelector('.ti').textContent = hooked ? '⟲' : '»';
   }
 
+  // 星見魔導士: jump = fly, Shift = boost, the right wire button fires the star beam (CSS hides the rest)
+  setMageMode(on) {
+    this.mageMode = on;
+    const set = (sel, icon, label) => {
+      const b = this.root.querySelector(sel);
+      b.querySelector('.ti').textContent = icon;
+      b.querySelector('.tl').textContent = label;
+    };
+    set('.t-jump', on ? '✦' : '⇧', on ? '飛行' : '跳 / 噴射');
+    set('.t-hookR', on ? '🌠' : '↗', on ? '光束' : '右鉤');
+    this._hooked = undefined;
+    if (on) set('.t-shift', '»', '加速');
+    else this.setShiftLabel(false);
+  }
+
   setTier(name) {
     const b = this.root.querySelector('.t-tier');
     if (b.textContent !== name) b.textContent = name;

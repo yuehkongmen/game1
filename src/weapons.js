@@ -4,6 +4,7 @@ import { sound } from './audio.js';
 import { createParticleSprite } from './textures.js';
 import { createAnimeMaterial, MotionRibbon } from './animeShader.js';
 import { createWaferShield } from './captain.js';
+import { MAGE_WEAPONS, MageArsenal } from './mage.js';
 
 export class VFXSystem {
   constructor(scene) {
@@ -444,6 +445,7 @@ export const SHIELD_WEAPON = {
 export const LOADOUTS = {
   scout: WEAPONS,
   captain: [SHIELD_WEAPON, ...WEAPONS.slice(1)],
+  mage: MAGE_WEAPONS, // 星見魔導士: 魔法彈 + 星隕光束 (flight lives in player.js)
 };
 
 export class WeaponSystem {
@@ -469,6 +471,9 @@ export class WeaponSystem {
     this.time = 0;
     this.shieldRibbon = null;
     this.lastShieldPos = new THREE.Vector3();
+    this.mage = this.list.some((w) => w.type === 'bolt' || w.type === 'beam')
+      ? new MageArsenal({ scene, gameWorld, boss, vfx, onDamagePopup, onCameraShake, onImpact })
+      : null;
   }
 
   selectWeapon(index) {
@@ -486,18 +491,25 @@ export class WeaponSystem {
   }
 
   fire(player, camera) {
-    if (this.cooldown > 0) return;
-    const w = this.list[this.currentWeapon];
-    if (w.type === 'shield' && !player.shieldInHand) return; // still flying
+    this.fireWeapon(this.currentWeapon, player, camera);
+  }
 
-    if (w.maxAmmo !== Infinity && this.ammo[this.currentWeapon] <= 0) {
+  // fire a given slot without switching to it (the mage's beam on right click / Q / E)
+  fireWeapon(index, player, camera) {
+    if (this.cooldown > 0) return;
+    const w = this.list[index];
+    if (!w) return;
+    if (w.type === 'shield' && !player.shieldInHand) return; // still flying
+    if (w.type === 'beam' && this.mage.channeling) return;
+
+    if (w.maxAmmo !== Infinity && this.ammo[index] <= 0) {
       sound.playBeep(320);
       return;
     }
 
     this.cooldown = w.cooldown;
     if (w.maxAmmo !== Infinity) {
-      this.ammo[this.currentWeapon]--;
+      this.ammo[index]--;
     }
 
     if (w.type === 'blades') {
@@ -510,6 +522,10 @@ export class WeaponSystem {
       this._fireCryoBomb(player, camera);
     } else if (w.type === 'shield') {
       this._fireShield(player, camera);
+    } else if (w.type === 'bolt') {
+      this.mage.fireBolt(player, camera);
+    } else if (w.type === 'beam') {
+      this.mage.startBeam(player, camera);
     }
   }
 
@@ -871,6 +887,7 @@ export class WeaponSystem {
   update(dt) {
     if (this.cooldown > 0) this.cooldown -= dt;
     this.time += dt;
+    if (this.mage) this.mage.update(dt);
 
     for (let i = 0; i < this.list.length; i++) {
       const w = this.list[i];

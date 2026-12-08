@@ -79,13 +79,13 @@
             <div class="bar-fill hp-fill" id="player-hp-fill"></div>
           </div>
           <div class="vital-row">
-            <span>立體機動瓦斯</span>
+            <span id="gas-label">立體機動瓦斯</span>
             <span id="player-gas-text">100%</span>
           </div>
           <div class="bar-track gas-track">
             <div class="bar-fill gas-fill" id="player-gas-fill"></div>
           </div>
-          <div class="vital-row">
+          <div class="vital-row mana-row">
             <span>魔力 MP</span>
             <span id="player-mana-text">100</span>
           </div>
@@ -100,10 +100,13 @@
 
       <!-- Top Right Quick Tips -->
       <div id="mini-help">
-        <div><b>右鍵 / Q / E</b> 鉤索擺盪　<b>Shift</b> 拉近／瞬步・疾跑</div>
-        <div><b>Space</b> 噴射・空中連按兩下＝瞬步　<b>左鍵</b> 攻擊・集氣施法</div>
-        <div><b>1-4</b> 武器　<b>5-9</b> 法術　<b>Z/X</b> 法術階級　<b>F</b> 護盾</div>
-        <div><b>Tab</b> 魔導書　<b>V</b> 視角　<b>R</b> 重置城市　<b>P</b> 暫停　<b>H</b> 隱藏</div>
+        <div class="not-mage"><b>右鍵 / Q / E</b> 鉤索擺盪　<b>Shift</b> 拉近／瞬步・疾跑</div>
+        <div class="not-mage"><b>Space</b> 噴射・空中連按兩下＝瞬步　<b>左鍵</b> 攻擊・集氣施法</div>
+        <div class="not-mage"><b>1-4</b> 武器　<b>5-9</b> 法術　<b>Z/X</b> 法術階級　<b>F</b> 護盾</div>
+        <div class="not-mage"><b>Tab</b> 魔導書　<b>V</b> 視角　<b>R</b> 重置城市　<b>P</b> 暫停　<b>H</b> 隱藏</div>
+        <div class="mage-only"><b>左鍵</b> 魔法彈（按住連發）　<b>右鍵 / Q / E</b> 星隕光束</div>
+        <div class="mage-only"><b>Space</b> 起飛・上升　<b>WASD</b> 朝視線方向飛　<b>Shift</b> 加速</div>
+        <div class="mage-only"><b>V</b> 視角　<b>R</b> 重置城市　<b>P</b> 暫停　<b>H</b> 隱藏</div>
       </div>
 
       <!-- Toast Notifications -->
@@ -157,6 +160,11 @@
               <input type="radio" name="hero" value="scout" checked />
               <span class="hero-icon">⚔️</span>
               <span><b>調查兵團精銳</b><small>日輪雙刃・高速斬擊</small></span>
+            </label>
+            <label class="hero-opt">
+              <input type="radio" name="hero" value="mage" />
+              <span class="hero-icon">🌠</span>
+              <span><b>星見魔導士</b><small>魔法彈・飛行・星隕光束</small></span>
             </label>
             <!-- unlockable hero: name / portrait are filled in by main.js only once unlocked -->
             <label class="hero-opt locked" id="hero-opt-captain" title="擊敗「魔王降臨」難度的大魔王即可解鎖">

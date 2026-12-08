@@ -39,6 +39,7 @@ let selectedMap = (() => {
 })();
 let currentMap = 'meadow';
 let touchShieldHeld = false;
+let mouseAttackHeld = false; // left button held: auto weapons (魔法彈) keep firing
 
 // Phones / tablets get on-screen controls, a lighter renderer and grapple aim assist (?touch=1 / ?touch=0 forces it)
 const touchMode = detectTouchMode();
@@ -286,7 +287,7 @@ const AnimeFilmShader = {
 };
 
 // Hotbar: the hero's 4 weapons (keys 1-4) followed by the 5 spells (keys 5-9)
-const WEAPON_ICONS = { blades: '⚔️', spear: '🔱', cannon: '💥', cryo: '❄️', shield: '🛡️' };
+const WEAPON_ICONS = { blades: '⚔️', spear: '🔱', cannon: '💥', cryo: '❄️', shield: '🛡️', bolt: '✨', beam: '🌠' };
 function hotbarSlots() {
   const wl = weapons ? weapons.list : WEAPONS;
   const out = wl.map((w, i) => ({
@@ -298,7 +299,7 @@ function hotbarSlots() {
     color: w.color,
     desc: w.desc,
   }));
-  SPELLS.forEach((s, j) => out.push({
+  (isMage() ? [] : SPELLS).forEach((s, j) => out.push({
     slot: wl.length + j,
     kind: 'spell',
     key: String(wl.length + j + 1),
@@ -349,9 +350,14 @@ function isSpellSlot() {
   return !!weapons && activeSlot >= weapons.list.length;
 }
 
+// 星見魔導士 has only her three skills: no spells, wires, shield or tiers
+function isMage() {
+  return !!player && player.heroType === 'mage';
+}
+
 function selectSlot(i) {
   if (!weapons || !magic) return;
-  const n = weapons.list.length + SPELLS.length;
+  const n = weapons.list.length + (isMage() ? 0 : SPELLS.length);
   i = ((i % n) + n) % n;
   activeSlot = i;
   const wn = weapons.list.length;
@@ -482,6 +488,13 @@ function initBattle(difficulty = 'normal', heroType = 'scout', map = selectedMap
       if (o.isDirectionalLight && o.castShadow) o.shadow.mapSize.set(shadowSize, shadowSize);
     });
   }
+
+  // hero-dependent HUD: the mage's bar is flight mana, she has no spells / wires / shield / tiers
+  const mageHero = player.heroType === 'mage';
+  document.body.classList.toggle('hero-mage', mageHero);
+  const gasLabel = document.getElementById('gas-label');
+  if (gasLabel) gasLabel.textContent = mageHero ? '飛行魔力' : '立體機動瓦斯';
+  if (touch) touch.setMageMode(mageHero);
 
   // Rebuild weapon labels if updated
   buildWeaponBar();
@@ -675,6 +688,10 @@ function launchGame(opts) {
   const heroInput = document.querySelector('input[name="hero"]:checked');
   let heroType = heroInput ? heroInput.value : 'scout';
   if (heroType === 'captain' && !isCaptainUnlocked()) heroType = 'scout';
+  if (heroType === 'mage' && run.mode === 'story') {
+    heroType = 'scout'; // the story's lessons use wires and spells
+    showToast('📖 故事模式使用調查兵團精銳；星見魔導士請用「直接討伐」');
+  }
   currentDifficulty = difficulty;
   initBattle(difficulty, heroType, run.mode === 'story' ? 'meadow' : selectedMap);
 
@@ -793,13 +810,17 @@ const spellbook = new Spellbook({
 });
 
 function changeTier(d) {
-  if (!magic) return;
+  if (!magic || isMage()) return;
   const t = magic.setTier(magic.tier + d);
   showToast(`🔮 法術階級 ${t.name}（${t.label}）：威力 ×${t.power}・魔力 ×${t.cost}`);
 }
 
 function openBook() {
   if (gameState !== 'playing') return;
+  if (isMage()) {
+    showToast('🌟 星見魔導士只用三個技能：魔法彈・飛行・星隕光束');
+    return;
+  }
   gameState = 'book';
   sound.setGasJet(false);
   clearPlayerInput();
@@ -886,6 +907,7 @@ document.getElementById('btn-resume').addEventListener('click', resumeGame);
 // their key/button is down: drop them too, or the player hangs on a wire that no release can let go of.
 function clearPlayerInput() {
   touchAttackHeld = false;
+  mouseAttackHeld = false;
   touchShieldHeld = false;
   if (magic) magic.shieldHeld = false;
   pendingReleases.length = 0;
@@ -946,6 +968,10 @@ if (touchMode) {
     },
     hook: (slot, down) => {
       if (!player) return;
+      if (isMage()) {
+        if (down && gameState === 'playing') weapons.fireWeapon(1, player, camera); // 星隕光束
+        return;
+      }
       if (down && gameState === 'playing') {
         if (!player.shootHook(slot, camera)) sound.playBeep(300);
       } else {
@@ -1026,7 +1052,7 @@ window.addEventListener('keydown', (e) => {
   player.keys[e.code] = true;
 
   const digit = /^Digit([1-9])$/.exec(e.code);
-  if (digit) selectSlot(Number(digit[1]) - 1);
+  if (digit && Number(digit[1]) <= hotbarSlots().length) selectSlot(Number(digit[1]) - 1);
 
   if (e.code === 'KeyV' && !e.repeat) showToast(`🎥 ${player.cycleView()}`);
   if (e.code === 'KeyZ' && !e.repeat) changeTier(-1);
@@ -1041,11 +1067,11 @@ window.addEventListener('keydown', (e) => {
   }
 
   // Dual ODM Wires: Q (left wire) and E (right wire)
-  if (e.code === 'KeyQ' && !e.repeat) {
-    player.shootHook(0, camera);
-  }
-  if (e.code === 'KeyE' && !e.repeat) {
-    player.shootHook(1, camera);
+  if ((e.code === 'KeyQ' || e.code === 'KeyE') && !e.repeat && isMage()) {
+    weapons.fireWeapon(1, player, camera); // 星隕光束
+  } else {
+    if (e.code === 'KeyQ' && !e.repeat) player.shootHook(0, camera);
+    if (e.code === 'KeyE' && !e.repeat) player.shootHook(1, camera);
   }
   if (e.code === 'KeyM') {
     sound.muted = !sound.muted;
@@ -1087,10 +1113,15 @@ window.addEventListener('mousedown', (e) => {
   if (e.button === 0) {
     if (isSpellSlot()) magic.press(); // charge while held, cast on release
     else weapons.fire(player, camera);
+    mouseAttackHeld = true;
     isFallbackDragging = true;
     lastPointerX = e.clientX;
     lastPointerY = e.clientY;
   } else if (e.button === 2) {
+    if (isMage()) {
+      weapons.fireWeapon(1, player, camera); // 星隕光束
+      return;
+    }
     player.mouseRight = true;
     player.shootHook(1, camera);
   }
@@ -1098,6 +1129,7 @@ window.addEventListener('mousedown', (e) => {
 
 window.addEventListener('mouseup', (e) => {
   isFallbackDragging = false;
+  if (e.button === 0) mouseAttackHeld = false;
   if (!player) return;
   if (e.button === 0 && magic && magic.charging) {
     if (gameState === 'playing') magic.release(camera);
@@ -1173,11 +1205,13 @@ function updateHUD(dt) {
   if (aim.inRange) {
     if (aim.bossPart === 'nape') {
       crosshair.classList.add('nape-lock');
-      chLabel.textContent = `後頸弱點 ${Math.round(aim.distance)}m [右鍵抓取]`;
+      chLabel.textContent = `後頸弱點 ${Math.round(aim.distance)}m ${isMage() ? '[光束！]' : '[右鍵抓取]'}`;
     } else if (aim.isBoss) {
       crosshair.classList.add('boss-target');
       const partLabels = { head: '眼鏡頭部', leg: '腳踝(易倒地)', torso: '巨人軀幹', arm: '手臂', hand: '巨掌' };
       chLabel.textContent = `${partLabels[aim.bossPart] || '巨人'} ${Math.round(aim.distance)}m`;
+    } else if (isMage()) {
+      chLabel.textContent = ''; // no wires: walls and roofs are not targets
     } else {
       crosshair.classList.add('grapple-ready');
       chLabel.textContent = `鉤索錨點 ${Math.round(aim.distance)}m`;
@@ -1209,7 +1243,7 @@ function updateHUD(dt) {
   const kmh = Math.round(spd * 3.6);
   const mult = (1 + (spd * 11.5) / 135).toFixed(1);
   speedValEl.textContent = kmh;
-  speedMultEl.textContent = `雙刃 x${mult}`;
+  speedMultEl.textContent = isMage() ? (player.flying ? '飛行中' : '步行') : `雙刃 x${mult}`;
   speedLines.style.opacity = Math.max(0, Math.min(0.85, (kmh - 62) / 65));
 
   playerHpFill.style.width = `${(player.hp / player.maxHp) * 100}%`;
@@ -1231,7 +1265,7 @@ function updateHUD(dt) {
   crosshair.classList.toggle('charged', magic.charging && magic.chargeLevel >= 1);
   if (touch) {
     touch.setCharge(charge);
-    touch.setShiftLabel(player.hasActiveHook());
+    if (!isMage()) touch.setShiftLabel(player.hasActiveHook());
     touch.setTier(magic.tierInfo.name);
   }
 
@@ -1380,10 +1414,11 @@ function animate() {
     if (story.bossAsleep) boss.update(dt, totalTime, null, null);
     else boss.update(dt, totalTime, player, addCameraShake);
     story.update(dt);
-    magic.shieldHeld = !!player.keys.KeyF || touchShieldHeld;
+    magic.shieldHeld = !isMage() && (!!player.keys.KeyF || touchShieldHeld);
     player.update(dt, totalTime, camera, cameraShake);
     // phones: holding the attack button keeps swinging / firing (the weapon cooldown sets the pace)
     if (touchAttackHeld && !isSpellSlot()) weapons.fire(player, camera);
+    else if (mouseAttackHeld && !isSpellSlot() && weapons.list[weapons.currentWeapon].auto) weapons.fire(player, camera);
     weapons.update(dt);
     magic.update(dt, camera);
     meadow.update(dt, totalTime, player.getPosition(), camera);

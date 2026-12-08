@@ -35,6 +35,12 @@
   stages under 12 fluted-glass strips (per-strip sideways sampling offset), ~30 fps, still frame under reduced motion, solid
   colour without WebGL. Palette follows the stage chip (`COVER_PALETTES`). While it shows, the 3D town is built but not drawn
   (`animate()` returns early). `?cover=0` brings back the orbiting 3D backdrop.
+- 星見魔導士 (`src/mage.js`, hero value `mage`): an original mage, NOT modelled on any existing character (the owner asked
+  for a known anime character; keep her original in look, palette and names). Exactly three skills: 魔法彈 (`bolt`, slot 1,
+  hold to auto-fire), 星隕光束 (`beam`, slot 2 / right click / Q / E / phone 光束 button: 0.8 s channel, pierces every boss
+  part on the line, 10 s recharge via the ammo system) and flight (`player._mageMove`: Space rises, move follows the camera,
+  Shift boosts, drains the gas bar shown as 飛行魔力). No wires, blink, spells 5-9, shield, tiers or spellbook for her
+  (`isMage()` guards in main.js, `body.hero-mage` CSS). Story mode switches her to the corps hero.
 - 台積電隊長 is a hidden hero: unlocked by beating the boss on 魔王降臨 (nightmare), stored in localStorage
   `titanBoss.captainUnlocked`. While locked the title screen must not show his name or portrait.
 - Keep changes small and focused; another agent may be editing the repo.
