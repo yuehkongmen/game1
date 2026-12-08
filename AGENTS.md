@@ -31,6 +31,10 @@
   main.js sets pixel-ratio limits, MSAA, shadow map size, grass density and governor thresholds. 極致 adds `src/ultra.js`
   (scene drawn into its own MSAA target with a depth texture, half-res GTAO with normals rebuilt from depth, sun shafts on
   sunny maps). Headless swiftshader renders MSAA targets badly: test with `?msaa=0`.
+- Title cover (`src/coverBg.js`): own WebGL canvas `#cover-bg` behind the title card. Three FBM layers with two domain-warping
+  stages under 12 fluted-glass strips (per-strip sideways sampling offset), ~30 fps, still frame under reduced motion, solid
+  colour without WebGL. Palette follows the stage chip (`COVER_PALETTES`). While it shows, the 3D town is built but not drawn
+  (`animate()` returns early). `?cover=0` brings back the orbiting 3D backdrop.
 - 台積電隊長 is a hidden hero: unlocked by beating the boss on 魔王降臨 (nightmare), stored in localStorage
   `titanBoss.captainUnlocked`. While locked the title screen must not show his name or portrait.
 - Keep changes small and focused; another agent may be editing the repo.

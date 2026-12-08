@@ -2472,3 +2472,38 @@ html.zoomed body.touch #touch-ui * {
   flex-basis: 100%;
   margin-top: -2px;
 }
+
+/* =====================================================================
+   Title cover: fluid gradient behind fluted glass (src/coverBg.js)
+   ===================================================================== */
+#cover-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 15;
+  pointer-events: none;
+}
+
+#cover-bg canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+/* the cover replaces the dimmed, blurred 3D town: keep it clear and let it glow through the card */
+body.cover-on #start-screen {
+  background: linear-gradient(180deg, rgba(6, 4, 6, 0) 40%, rgba(6, 4, 6, 0.35));
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+body.cover-on #start-screen .title-card {
+  background: rgba(16, 11, 15, 0.76);
+  border-color: rgba(255, 226, 196, 0.18);
+  -webkit-backdrop-filter: blur(12px) saturate(1.15);
+  backdrop-filter: blur(12px) saturate(1.15);
+}
+
+body.touch.cover-on .mode-row {
+  background: rgba(20, 13, 17, 0.96);
+  box-shadow: 0 -12px 22px rgba(20, 13, 17, 0.9);
+}

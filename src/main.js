@@ -23,6 +23,7 @@ import { TaipeiWorld } from './taipei.js';
 import { TIERS } from './magic.js';
 import { setupViewport, ensureRoom } from './viewport.js';
 import { addUltraPasses } from './ultra.js';
+import { CoverBackground, COVER_PALETTES } from './coverBg.js';
 
 // Stage: 草原小鎮 (meadow) or 台北市 (taipei); remembered, ?map=taipei forces it. Story mode always uses the meadow.
 const MAP_KEY = 'titanBoss.map';
@@ -198,6 +199,7 @@ refreshHeroLock();
 if (import.meta.env.DEV) {
   window.__game = {
     get quality() { return quality; },
+    get cover() { return cover; },
     get ultraFx() { return ultraFx; },
     get pixelRatio() { return currentPR; },
     get boss() { return boss; },
@@ -570,9 +572,20 @@ mapRow.addEventListener('click', (e) => {
     /* private mode */
   }
   refreshMapUI();
+  if (cover) cover.setPalette(COVER_PALETTES[selectedMap] || COVER_PALETTES.meadow);
   if (bossSculptGeo && gameState === 'title') initBattle('normal', 'scout', selectedMap);
 });
 refreshMapUI();
+
+// Title cover: a slow fluid gradient behind fluted glass, tinted per stage (?cover=0 keeps the 3D town behind the title)
+const cover =
+  new URLSearchParams(location.search).get('cover') !== '0'
+    ? new CoverBackground({ palette: COVER_PALETTES[selectedMap] || COVER_PALETTES.meadow })
+    : null;
+if (cover) {
+  cover.mount(document.body, startScreen);
+  if (gameState === 'title') cover.start();
+}
 
 // Picture quality chips: the title backdrop is rebuilt at once so the difference shows straight away
 const qualityRow = document.getElementById('quality-row');
@@ -1312,6 +1325,13 @@ function animate() {
     }
   }
   governResolution();
+
+  // the title cover replaces the 3D backdrop while the title shows (the town stays built for a quick start)
+  if (cover) {
+    if (gameState === 'title') cover.start();
+    else cover.stop();
+    if (cover.running) return;
+  }
 
   if (gameState === 'title') {
     // Dramatic orbital hero camera looking up at the 32m Giant Boss!
