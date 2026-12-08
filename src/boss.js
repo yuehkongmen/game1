@@ -638,6 +638,7 @@ export class TitanBoss {
 
   takeDamage(amount, part, hitPoint, staggerBonus = 1.0) {
     if (this.isDead) return { finalDamage: 0, isCrit: false, label: '' };
+    if (this.asleep) return { finalDamage: 0, isCrit: false, label: 'Zzz…' }; // story tutorial: napping, untouchable
 
     let mult = 1.0;
     let staggerAdd = amount * 0.032 * staggerBonus;
@@ -703,6 +704,7 @@ export class TitanBoss {
   }
 
   applyCryoSlow(duration = 5.5, staggerAmount = 32) {
+    if (this.asleep) return;
     if (this.isDead) return;
     this.slowTimer = Math.max(this.slowTimer, duration);
     if (this.state !== 'stagger') {

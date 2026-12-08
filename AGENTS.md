@@ -15,6 +15,10 @@
   concurrent eye lasers + yarn-bomb volleys), `src/player.js` (movement, grapples, hold-C front camera),
   `src/weapons.js` (weapons; captain loadout = wafer shield `type: 'shield'`), `src/captain.js` (captain mesh + shield),
   `src/world.js` (town), `src/animeShader.js` (toon shading, mesh loader).
+- Later additions: `src/magic.js` (spells 5-9, charge casting), `src/spellbook.js` (Tab book), `src/meadow.js` (GPU grass /
+  flowers / pollen, camera-following dense patch + mask), `src/daylight.js` (painted day sky/lights; `?sky=dusk` keeps the
+  twilight), `src/touch.js` (phone controls), `src/story.js` + `src/storyScript.js` (story mode: cutscenes, chapters,
+  battle one-liners, endings; all story text lives in storyScript.js). Story progress: localStorage `titanBoss.storyProgress`.
 - 台積電隊長 is a hidden hero: unlocked by beating the boss on 魔王降臨 (nightmare), stored in localStorage
   `titanBoss.captainUnlocked`. While locked the title screen must not show his name or portrait.
 - Keep changes small and focused; another agent may be editing the repo.

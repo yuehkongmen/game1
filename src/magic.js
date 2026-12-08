@@ -91,6 +91,10 @@ export class SpellSystem {
     this.fullChargeAnnounced = false;
     this.fizzleTimer = 0; // > 0 just after a cast failed for lack of mana (HUD flashes the bar)
 
+    this.onCast = null; // (spellId, chargeLevel)
+    this.onSpellImpact = null; // (kind, point, object|null): story targets (yarn balls)
+    this.extraTargets = []; // extra meshes spells can hit / stars can home onto
+
     this.projectiles = [];
     this.strikes = [];
     this.bolts = [];
@@ -198,6 +202,7 @@ export class SpellSystem {
     this.cooldowns[this.current] = s.cooldown;
     const aim = this._aim(camera);
     this[`_cast_${s.id}`](aim, level, camera);
+    if (this.onCast) this.onCast(s.id, level);
   }
 
   _fizzle() {
@@ -211,7 +216,7 @@ export class SpellSystem {
   }
 
   _targets() {
-    return [...this.boss.hitMeshes, ...this.gameWorld.grappleTargets];
+    return [...this.boss.hitMeshes, ...this.extraTargets, ...this.gameWorld.grappleTargets];
   }
 
   // what the crosshair points at: first boss part / scenery along the camera ray, else the ground, else 70 m out
@@ -239,9 +244,9 @@ export class SpellSystem {
   // the other parts closest to the crosshair. The nape is never picked automatically: it still needs a real aim.
   _homingTargets(aim, count) {
     const out = [];
-    if (aim.obj && aim.obj.userData.isBoss) out.push(aim.obj);
+    if (aim.obj && (aim.obj.userData.isBoss || this.extraTargets.includes(aim.obj))) out.push(aim.obj);
     const cands = [];
-    for (const obj of this.boss.hitMeshes) {
+    for (const obj of [...this.boss.hitMeshes, ...this.extraTargets]) {
       if (obj.userData.bossPart === 'nape' || out.includes(obj)) continue;
       obj.getWorldPosition(_v);
       const to = _v.sub(aim.camPos);
@@ -397,6 +402,7 @@ export class SpellSystem {
     if (this.onImpact) this.onImpact(0.45 + p.level * 0.4);
     const hit = this._closestBossPart(pos, 5 + p.level * 5);
     if (hit) this._damage(hit.part, pos, 300 + p.level * 460, 1.6 + p.level * 1.3, p.level > 0.95 ? '巨型火球!' : '火球術!');
+    if (this.onSpellImpact) this.onSpellImpact('fire', pos, null);
   }
 
   // ---------------- ⚡ 落雷召喚 ----------------
@@ -464,6 +470,7 @@ export class SpellSystem {
       if (hit) part = hit.part;
     }
     if (part) this._damage(part, s.pos.clone(), s.dmg, 2.6, '落雷!');
+    if (this.onSpellImpact) this.onSpellImpact('thunder', s.pos.clone(), s.obj || null);
   }
 
   // ---------------- 🌪️ 疾風之翼 ----------------
@@ -654,6 +661,7 @@ export class SpellSystem {
           if (hit && hit.object.userData.isBoss) {
             this._damage(hit.object.userData.bossPart, p.pos.clone(), p.dmg, 1.2, '星光飛彈!');
           }
+          if (this.onSpellImpact) this.onSpellImpact('star', p.pos.clone(), hit ? hit.object : null);
           this._burst(p.pos, 0xffe27a, 10, 9, 0.45, 0.35);
           sound.playSparkle(1.4);
         } else {

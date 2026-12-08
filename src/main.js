@@ -18,6 +18,7 @@ import { Meadow } from './meadow.js';
 import { TouchControls, detectTouchMode, enterFullscreen, toggleFullscreen, isStandalone } from './touch.js';
 import { Spellbook } from './spellbook.js';
 import { DAYLIGHT } from './daylight.js';
+import { StoryDirector, getStoryProgress } from './story.js';
 
 // Phones / tablets get on-screen controls, a lighter renderer and grapple aim assist (?touch=1 / ?touch=0 forces it)
 const touchMode = detectTouchMode();
@@ -145,6 +146,8 @@ if (import.meta.env.DEV) {
     selectSlot(i) { selectSlot(i); },
     get vfx() { return vfx; },
     get world() { return gameWorld; },
+    get gameWorld() { return gameWorld; },
+    get story() { return story; },
     get state() { return gameState; },
     camera,
     setState(s) { gameState = s; },
@@ -313,6 +316,7 @@ function addCameraShake(amt) {
 }
 
 function spawnDamagePopup(worldPos, dmg, isCrit, label) {
+  story.onDamage(dmg, isCrit, label);
   if (dmg <= 0) return;
   totalHits++;
   if (dmg > maxSingleHit) maxSingleHit = dmg;
@@ -354,6 +358,7 @@ function initBattle(difficulty = 'normal', heroType = 'scout') {
     weapons.refillAllAmmo();
     magic.refill();
     showToast('⚡ 補給完成！瓦斯・彈藥・魔力全滿 +30 HP');
+    story.onSupply();
   }, heroType, captainSculptGeo);
   player.aimAssist = touchMode;
 
@@ -386,6 +391,10 @@ function initBattle(difficulty = 'normal', heroType = 'scout') {
       if (strength >= 0.85) hitStopTimer = 0.048;
     },
   });
+
+  magic.onCast = (id, level) => story.onCast(id, level);
+  magic.onSpellImpact = (kind, point, obj) => story.onSpellImpact(kind, point, obj);
+  magic.extraTargets = story.extraTargets;
 
   // "Waking the meadow": grass, flowers and fireflies grow in around the town
   meadow = new Meadow(scene, gameWorld, { mobile: touchMode || lowQuality });
@@ -436,8 +445,32 @@ function initBattle(difficulty = 'normal', heroType = 'scout') {
 
 // Start stays disabled until the meshes are in (avoids a dead click on slow connections)
 const btnStart = document.getElementById('btn-start');
-const btnStartLabel = '開始討伐！獻出心臟！';
-btnStart.textContent = '喚醒草原・載入巨人中…';
+const btnStory = document.getElementById('btn-story');
+const chaptersEl = document.getElementById('story-chapters');
+btnStory.textContent = '喚醒草原・載入巨人中…';
+
+// story mode entry: the button continues from the first chapter not yet cleared, the chips pick one
+const CHAPTER_NAMES = ['草原甦醒', '小小魔法', '針織大魔王'];
+function refreshStoryUI() {
+  const done = getStoryProgress();
+  const next = done >= 3 ? 1 : done + 1;
+  if (!btnStory.disabled) {
+    btnStory.textContent = done === 0 ? '📖 故事模式' : done >= 3 ? '📖 故事模式（已完結 ✓）' : `📖 繼續故事：第${next}章`;
+  }
+  btnStory.dataset.chapter = String(next);
+  chaptersEl.innerHTML = CHAPTER_NAMES.map((name, i) => {
+    const n = i + 1;
+    const open = n <= done + 1;
+    const cleared = n <= done;
+    return `<button class="chapter-chip${cleared ? ' cleared' : ''}" data-ch="${n}" ${open ? '' : 'disabled'}>
+      <small>第${n}章</small>${open ? name : '🔒 ？？？'}${cleared ? ' ✓' : ''}</button>`;
+  }).join('');
+}
+chaptersEl.addEventListener('click', (e) => {
+  const chip = e.target.closest('.chapter-chip');
+  if (chip && !chip.disabled && !btnStory.disabled) startGame({ mode: 'story', chapter: Number(chip.dataset.ch) });
+});
+refreshStoryUI();
 
 // Preload high-poly seamless SDF-sculpted Boss & Hero meshes, then initialize live 3D Title backdrop!
 Promise.all([
@@ -454,10 +487,11 @@ Promise.all([
   initBattle('normal');
   animate();
   btnStart.disabled = false;
-  btnStart.textContent = btnStartLabel;
+  btnStory.disabled = false;
+  refreshStoryUI();
 }).catch((err) => {
   console.error(err);
-  btnStart.textContent = '模型載入失敗，請重新整理頁面';
+  btnStory.textContent = '模型載入失敗，請重新整理頁面';
 });
 
 function requestLock() {
@@ -472,8 +506,11 @@ function requestLock() {
   }
 }
 
-function startGame() {
+let lastStart = { mode: 'quick', chapter: 3 };
+function startGame(opts) {
   if (!bossSculptGeo) return;
+  const run = opts && opts.mode ? opts : lastStart;
+  lastStart = run;
   sound.init();
   const diffInput = document.querySelector('input[name="difficulty"]:checked');
   const difficulty = diffInput ? diffInput.value : 'normal';
@@ -489,18 +526,83 @@ function startGame() {
   spellbook.close();
   hudEl.classList.remove('hidden');
   document.body.classList.add('in-game');
-  gameState = 'playing';
+  setGameState('playing');
   clock.getDelta();
   if (touchMode) {
     touch.reset();
     // full screen + landscape where the browser allows it (Android Chrome, iPad); iPhone needs the home-screen icon
     if (!isStandalone()) enterFullscreen();
-    showToast('🌱 草原甦醒了！準心對準高塔或巨人，按「左鉤／右鉤」飛躍！');
+  }
+  if (run.mode === 'story') {
+    story.startStory(run.chapter || 1);
   } else {
-    requestLock();
-    showToast('🌱 草原甦醒了！鎖定高塔或巨人按「右鍵」飛躍，5–9 施放魔法！');
+    story.startQuick();
+    if (touchMode) {
+      showToast('🌱 草原甦醒了！準心對準高塔或巨人，按「左鉤／右鉤」飛躍！');
+    } else {
+      requestLock();
+      showToast('🌱 草原甦醒了！鎖定高塔或巨人按「右鍵」飛躍，5–9 施放魔法！');
+    }
   }
 }
+
+function backToTitle() {
+  story.mode = 'off';
+  story.hideAll();
+  story.dialogue.finish();
+  if (document.pointerLockElement) document.exitPointerLock();
+  pauseScreen.classList.add('hidden');
+  endScreen.classList.add('hidden');
+  spellbook.close();
+  hudEl.classList.add('hidden');
+  document.body.classList.remove('in-game', 'cutscene');
+  sound.setGasJet(false);
+  initBattle('normal');
+  gameState = 'title';
+  refreshStoryUI();
+  startScreen.classList.remove('hidden');
+}
+
+function setGameState(s) {
+  gameState = s;
+  document.body.classList.toggle('cutscene', s === 'cutscene');
+}
+
+// Story: cutscenes, chapter objectives, battle one-liners, endings
+const story = new StoryDirector(
+  {
+    get scene() { return scene; },
+    get camera() { return camera; },
+    get boss() { return boss; },
+    get player() { return player; },
+    get magic() { return magic; },
+    get gameWorld() { return gameWorld; },
+    get vfx() { return vfx; },
+    isTouch: touchMode,
+    setState: (s) => setGameState(s),
+    getState: () => gameState,
+    lockPointer: () => {
+      clock.getDelta();
+      requestLock();
+    },
+    unlockPointer: () => {
+      if (document.pointerLockElement) document.exitPointerLock();
+    },
+    clearInput: () => clearPlayerInput(),
+    resetStats: () => {
+      elapsedPlayTime = 0;
+      totalHits = 0;
+      maxSingleHit = 0;
+    },
+    refillPlayer: () => {
+      if (!player) return;
+      player.hp = player.maxHp;
+      player.gas = player.maxGas;
+      if (magic) magic.refill();
+    },
+  },
+  hudEl
+);
 
 function pauseGame() {
   if (gameState !== 'playing') return;
@@ -558,11 +660,14 @@ function finishGame(isVictory) {
   const unlockEl = document.getElementById('end-unlock');
   unlockEl.classList.add('hidden');
 
+  const storyRun = story.mode === 'story';
   if (isVictory) {
     badge.textContent = 'VICTORY';
     badge.className = 'end-badge';
-    title.textContent = '大魔王討伐成功！';
-    desc.textContent = '後頸已被精準貫穿，32 公尺針織大魔王化作蒸氣倒下！人類獲得了勝利！';
+    title.textContent = storyRun ? '故事完結！草原恢復了夏天' : '大魔王討伐成功！';
+    desc.textContent = storyRun
+      ? '針織大魔王縮水成了一件 S 號毛衣，現在是苔蘚爺爺的棉被。'
+      : '後頸已被精準貫穿，32 公尺針織大魔王化作蒸氣倒下！人類獲得了勝利！';
     if (currentDifficulty === 'nightmare' && !isCaptainUnlocked()) {
       setCaptainUnlocked(true);
       document.querySelector('input[name="hero"][value="captain"]').checked = true;
@@ -575,8 +680,10 @@ function finishGame(isVictory) {
   } else {
     badge.textContent = 'DEFEAT';
     badge.className = 'end-badge defeat';
-    title.textContent = '討伐失敗...';
-    desc.textContent = '大魔王的壓倒性力量將你擊飛！利用綠色補給箱與冰爆彈再試一次！';
+    title.textContent = storyRun ? '你被織成了毛衣...' : '討伐失敗...';
+    desc.textContent = storyRun
+      ? '先砍腳踝讓他跪下，再打後頸的洗標。記得用 🌸 花之癒和綠色補給站。'
+      : '大魔王的壓倒性力量將你擊飛！利用綠色補給箱與冰爆彈再試一次！';
   }
 
   const mins = Math.floor(elapsedPlayTime / 60);
@@ -586,13 +693,18 @@ function finishGame(isVictory) {
     <div class="stat-box"><div class="sv">${maxSingleHit}</div><div class="sl">最高單擊傷害</div></div>
     <div class="stat-box"><div class="sv">${totalHits}</div><div class="sl">總命中次數</div></div>
   `;
-  endScreen.classList.remove('hidden');
+  story.hideAll();
+  if (story.mode === 'story') hudEl.classList.add('hidden'); // the ending dialogue gets the screen to itself
+  story.playEnding(isVictory, currentDifficulty, () => endScreen.classList.remove('hidden'));
 }
 
 // Button Bindings
-document.getElementById('btn-start').addEventListener('click', startGame);
-document.getElementById('btn-restart').addEventListener('click', startGame);
-document.getElementById('btn-restart-pause').addEventListener('click', startGame);
+document.getElementById('btn-start').addEventListener('click', () => startGame({ mode: 'quick', chapter: 3 }));
+btnStory.addEventListener('click', () => startGame({ mode: 'story', chapter: Number(btnStory.dataset.chapter) || 1 }));
+document.getElementById('btn-restart').addEventListener('click', () => startGame());
+document.getElementById('btn-restart-pause').addEventListener('click', () => startGame());
+document.getElementById('btn-title').addEventListener('click', backToTitle);
+document.getElementById('btn-title-pause').addEventListener('click', backToTitle);
 document.getElementById('btn-resume').addEventListener('click', resumeGame);
 
 // Forget held keys/buttons. Their keyup/mouseup can be missed (pause, alt-tab), and the wires are held only while
@@ -693,6 +805,17 @@ let lastPointerX = 0;
 let lastPointerY = 0;
 
 window.addEventListener('keydown', (e) => {
+  if (story.dialogue.isOpen) {
+    if (['Space', 'Enter', 'NumpadEnter', 'KeyZ', 'KeyE', 'KeyF'].includes(e.code)) {
+      e.preventDefault();
+      if (!e.repeat) story.dialogue.advance();
+    } else if (e.code === 'Escape') {
+      story.dialogue.finish();
+    } else if (e.code === 'Tab') {
+      e.preventDefault();
+    }
+    return;
+  }
   if (e.code === 'Tab') {
     e.preventDefault();
     if (e.repeat) return;
@@ -1049,7 +1172,10 @@ function animate() {
 
     physWorld.step(1 / 60, dt, 3);
     gameWorld.update(dt, totalTime, player);
-    boss.update(dt, totalTime, player, addCameraShake);
+    // tutorial chapters: the boss naps (no target, no attacks)
+    if (story.bossAsleep) boss.update(dt, totalTime, null, null);
+    else boss.update(dt, totalTime, player, addCameraShake);
+    story.update(dt);
     player.update(dt, totalTime, camera, cameraShake);
     // phones: holding the attack button keeps swinging / firing (the weapon cooldown sets the pace)
     if (touchAttackHeld && !isSpellSlot()) weapons.fire(player, camera);
@@ -1072,7 +1198,14 @@ function animate() {
         finishGame(false);
       }
     }
+  } else if (gameState === 'cutscene') {
+    story.updateCutscene(rawDt);
+    gameWorld.update(rawDt, totalTime, null);
+    boss.update(rawDt, totalTime, null, null);
+    meadow.update(rawDt, totalTime, player.getPosition(), camera);
+    vfx.update(rawDt);
   } else if (gameState === 'victory' || gameState === 'defeat') {
+    story.dialogue.update(rawDt);
     const dt = rawDt * 0.5;
     vfx.update(dt);
     boss.update(dt, totalTime, player, () => {});
