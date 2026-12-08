@@ -303,8 +303,8 @@ export class Meadow {
     scene.add(turf);
 
     // 1) dense patch around the camera
-    const patch = mobile ? 40 : 56;
-    const nearCount = mobile ? 20000 : 64000;
+    const patch = mobile ? 36 : 56;
+    const nearCount = mobile ? 14000 : 64000;
     this.patchSize = patch;
     this.nearUniforms = {
       ...base,
@@ -324,7 +324,7 @@ export class Meadow {
     });
 
     // 2) coarser field everywhere else (blades are wider so the far meadow still reads as full)
-    const farCount = mobile ? 14000 : 56000;
+    const farCount = mobile ? 8000 : 56000;
     this.farUniforms = {
       ...base,
       uPatch: { value: 0 },
@@ -346,7 +346,7 @@ export class Meadow {
     });
 
     // 3) wildflowers in patches (everywhere, not wrapped)
-    const flowerCount = mobile ? 1400 : 4200;
+    const flowerCount = mobile ? 900 : 4200;
     const palette = pal.flowers.map((h) => new THREE.Color(h));
     this.flowerUniforms = {
       ...base,
@@ -357,7 +357,7 @@ export class Meadow {
     this.flowers = this._flowerMesh(S.flower, flowerCount, palette, R);
 
     // 4) pollen motes by day, fireflies at dusk (all on the GPU)
-    const flyCount = mobile ? 160 : 360;
+    const flyCount = mobile ? 120 : 360;
     const fpos = new Float32Array(flyCount * 3);
     const fphase = new Float32Array(flyCount);
     for (let i = 0; i < flyCount; i++) {
@@ -523,9 +523,21 @@ export class Meadow {
       rnd[n * 4 + 3] = Math.random();
       n++;
     }
+    // shuffle, so lowering instanceCount (setDensity) thins the field evenly instead of cutting rows off
+    for (let i = n - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      for (const [arr, k] of [[off, 2], [rnd, 4]]) {
+        for (let c = 0; c < k; c++) {
+          const t = arr[i * k + c];
+          arr[i * k + c] = arr[j * k + c];
+          arr[j * k + c] = t;
+        }
+      }
+    }
     geo.setAttribute('aOffset', new THREE.InstancedBufferAttribute(off, 2));
     geo.setAttribute('aRand', new THREE.InstancedBufferAttribute(rnd, 4));
     geo.instanceCount = n;
+    geo.userData.fullCount = n;
     const mesh = new THREE.Mesh(geo, createGrassMaterial(uniforms, false));
     mesh.frustumCulled = false;
     mesh.receiveShadow = true;
@@ -574,6 +586,15 @@ export class Meadow {
     mesh.receiveShadow = true;
     this.scene.add(mesh);
     return mesh;
+  }
+
+  // 0.3..1: share of grass blades drawn (the frame-rate governor lowers it on slow phones)
+  setDensity(f) {
+    this.density = f;
+    for (const m of [this.near, this.far]) {
+      const g = m.geometry;
+      g.instanceCount = Math.max(1, Math.floor(g.userData.fullCount * f));
+    }
   }
 
   setPixelRatio(pr) {

@@ -1250,7 +1250,6 @@ body.touch .desk-only {
 }
 
 body.touch {
-  touch-action: none;
   -webkit-user-select: none;
   user-select: none;
   -webkit-touch-callout: none;
@@ -1766,4 +1765,36 @@ body.standalone .install-tip {
   body.touch .ch-label {
     font-size: 10px;
   }
+}
+
+
+/* ---------- phones: menus must scroll with a finger, the start button stays in reach ---------- */
+body.touch #game-canvas,
+body.touch canvas {
+  touch-action: none;
+}
+
+body.touch .title-card,
+body.touch .book-card,
+body.touch .modal-backdrop > div {
+  touch-action: pan-y;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  max-height: 94vh;
+  max-height: 94dvh;
+}
+
+body.touch #btn-start {
+  position: sticky;
+  bottom: 0;
+  z-index: 3;
+  box-shadow: 0 -10px 24px rgba(10, 14, 22, 0.9);
+}
+
+body.touch .tbtn,
+body.touch .tsm,
+body.touch .weapon-slot {
+  -webkit-tap-highlight-color: transparent;
+  touch-action: none;
 }

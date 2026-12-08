@@ -64,7 +64,7 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 // Resolution: start sharp (up to 2x on any screen) and let the frame-rate governor below step it down if needed
 const MAX_PR = lowQuality ? 1 : Math.min(window.devicePixelRatio || 1, 2);
 const MIN_PR = Math.min(MAX_PR, touchMode ? 0.85 : 1);
-let currentPR = touchMode ? Math.min(MAX_PR, 1.6) : MAX_PR;
+let currentPR = touchMode ? Math.min(MAX_PR, 1.25) : MAX_PR;
 renderer.setPixelRatio(currentPR);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -83,6 +83,15 @@ let gameState = 'title'; // title | playing | paused | book | victory | defeat
 let activeSlot = 0; // hotbar: weapon slots first (1-4), then spells (5-9)
 let touchAttackHeld = false;
 let touch = null; // TouchControls (phones only)
+// A quick tap can start and end between two frames on a slow phone, so the game would never see the button down:
+// such releases wait until one game update has run with the button held.
+let frameNo = 0;
+const pendingReleases = [];
+function releaseAfterUpdate(downFrame, fn) {
+  if (frameNo - downFrame < 2) pendingReleases.push({ at: downFrame + 2, fn });
+  else fn();
+}
+const touchDownFrame = {};
 let currentDifficulty = 'normal';
 
 // 台積電隊長 is an unlockable hero: beat the boss on 魔王降臨 (nightmare) once, remembered in localStorage
@@ -400,7 +409,7 @@ function initBattle(difficulty = 'normal', heroType = 'scout') {
   const sceneRT = new THREE.WebGLRenderTarget(
     Math.floor(window.innerWidth * currentPR),
     Math.floor(window.innerHeight * currentPR),
-    { type: THREE.HalfFloatType, samples: lowQuality ? 0 : 4 }
+    { type: THREE.HalfFloatType, samples: lowQuality || touchMode ? 0 : 4 }
   );
   composer = new EffectComposer(renderer, sceneRT);
   composer.addPass(new RenderPass(scene, camera));
@@ -590,6 +599,7 @@ document.getElementById('btn-resume').addEventListener('click', resumeGame);
 // their key/button is down: drop them too, or the player hangs on a wire that no release can let go of.
 function clearPlayerInput() {
   touchAttackHeld = false;
+  pendingReleases.length = 0;
   if (touch) touch.reset();
   if (magic) magic.cancel();
   if (!player) return;
@@ -637,7 +647,13 @@ if (touchMode) {
       }
     },
     jump: (down) => {
-      if (player) player.keys.Space = down && gameState === 'playing';
+      if (!player) return;
+      if (down && gameState === 'playing') {
+        player.keys.Space = true;
+        touchDownFrame.jump = frameNo;
+      } else {
+        releaseAfterUpdate(touchDownFrame.jump ?? -9, () => { if (player) player.keys.Space = false; });
+      }
     },
     hook: (slot, down) => {
       if (!player) return;
@@ -648,7 +664,13 @@ if (touchMode) {
       }
     },
     shift: (down) => {
-      if (player) player.keys.ShiftLeft = down && gameState === 'playing';
+      if (!player) return;
+      if (down && gameState === 'playing') {
+        player.keys.ShiftLeft = true;
+        touchDownFrame.shift = frameNo;
+      } else {
+        releaseAfterUpdate(touchDownFrame.shift ?? -9, () => { if (player) player.keys.ShiftLeft = false; });
+      }
     },
     pause: () => pauseGame(),
     book: () => openBook(),
@@ -952,9 +974,17 @@ function governResolution() {
     perf.cooldown--;
     return;
   }
+  const density = meadow ? meadow.density ?? 1 : 1;
   if (fps < 45 && currentPR > MIN_PR + 0.01) {
     setRenderScale(Math.max(MIN_PR, +(currentPR - 0.15).toFixed(2)));
     perf.cooldown = 1;
+  } else if (fps < 40 && meadow && density > 0.31) {
+    // resolution is already at its floor: thin the grass instead
+    meadow.setDensity(Math.max(0.3, density * 0.7));
+    perf.cooldown = 1;
+  } else if (fps > 58 && meadow && density < 0.99) {
+    meadow.setDensity(Math.min(1, density / 0.7));
+    perf.cooldown = 3;
   } else if (fps > 58 && currentPR < MAX_PR - 0.01) {
     setRenderScale(Math.min(MAX_PR, +(currentPR + 0.15).toFixed(2)));
     perf.cooldown = 3;
@@ -967,6 +997,13 @@ function animate() {
   requestAnimationFrame(animate);
   const rawDt = Math.min(0.05, clock.getDelta());
   totalTime += rawDt;
+  frameNo++;
+  for (let i = pendingReleases.length - 1; i >= 0; i--) {
+    if (pendingReleases[i].at <= frameNo) {
+      pendingReleases[i].fn();
+      pendingReleases.splice(i, 1);
+    }
+  }
   governResolution();
 
   if (gameState === 'title') {
