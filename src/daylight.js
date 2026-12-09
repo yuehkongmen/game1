@@ -81,7 +81,7 @@ export function buildPaintedDaySky(scene) {
         sky = mix(sky, uZenith, smoothstep(0.22, 0.8, h));
 
         float sd = max(dot(d, normalize(uSunDir)), 0.0);
-        sky += uSun * (pow(sd, 6.0) * 0.22 + pow(sd, 48.0) * 0.55);
+        sky += uSun * (pow(max(sd, 0.0001), 6.0) * 0.22 + pow(max(sd, 0.0001), 48.0) * 0.55);
 
         // painted cumulus: domain-warped fbm on a sky dome, soft painted edge, lit tops / lavender bottoms
         if (h > -0.02) {
@@ -94,7 +94,7 @@ export function buildPaintedDaySky(scene) {
           float n2 = fbm(uv * 0.9 + warp * 1.1 + toSun);
           float lit = clamp((n - n2) * 5.0 + 0.55, 0.0, 1.0);
           vec3 cloud = mix(uCloudShade, uCloudLit, lit);
-          cloud = mix(cloud, uCloudWarm, pow(sd, 4.0) * 0.45 * lit);
+          cloud = mix(cloud, uCloudWarm, pow(max(sd, 0.0001), 4.0) * 0.45 * lit);
           float band = smoothstep(0.0, 0.1, h) * (1.0 - 0.5 * smoothstep(0.6, 0.98, h));
           sky = mix(sky, cloud, cover * band);
         }

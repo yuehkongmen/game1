@@ -212,7 +212,7 @@ export function createAnimeMaterial({
           col += vec3(0.32, 0.38, 0.55) * spec * 0.4 * (0.6 + 0.4 * texCol.r);
         }
 
-        float fresnel = smoothstep(0.32, 0.88, pow(1.0 - ndv, uRimPower * 0.72));
+        float fresnel = smoothstep(0.32, 0.88, pow(max(1.0 - ndv, 0.0001), uRimPower * 0.72));
         float warmSide = clamp(dot(N, W) * 0.5 + 0.5, 0.0, 1.0);
         float coolSide = clamp(dot(N, L) * 0.5 + 0.5, 0.0, 1.0);
         col += uRimColor * fresnel * warmSide * uRimStrength * 0.78;
@@ -247,7 +247,9 @@ export function addAnimeOutline(mesh, thickness = 0.035, color = 0x110d18) {
         #include <skinbase_vertex>
         #include <skinnormal_vertex>
         #include <begin_vertex>
-        transformed += normalize(objectNormal) * uThickness;
+        float nLen = length(objectNormal);
+        vec3 safeN = nLen > 1e-5 ? objectNormal / nLen : vec3(0.0);
+        transformed += safeN * uThickness;
         #include <skinning_vertex>
         #include <project_vertex>
       }

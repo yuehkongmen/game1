@@ -265,14 +265,14 @@ const AnimeFilmShader = {
       float r = texture2D(tDiffuse, vUv + off).r;
       float g = texture2D(tDiffuse, vUv).g;
       float b = texture2D(tDiffuse, vUv - off).b;
-      vec3 col = vec3(r, g, b);
+      vec3 col = clamp(vec3(r, g, b), vec3(0.0), vec3(12.0));
 
       // Anime Blu-ray warm golden-hour vibrancy & crisp contrast curve
       float luma = dot(col, vec3(0.299, 0.587, 0.114));
-      col = mix(vec3(luma), col, mix(1.16, 1.08, uDay));
+      col = max(mix(vec3(luma), col, mix(1.16, 1.08, uDay)), vec3(0.0));
       col *= mix(vec3(1.03, 1.005, 0.98), vec3(1.02, 1.01, 0.985), uDay);
-      // daylight: gentler S-curve so the painted pastels keep their light values
-      col = mix(smoothstep(vec3(-0.02), vec3(1.02), col), col * (1.0 - 0.06 * col) + 0.012, uDay);
+      // daylight: safe filmic roll-off so HDR attack flashes never invert or go negative
+      col = mix(smoothstep(vec3(-0.02), vec3(1.02), col), col / (1.0 + 0.06 * col) + 0.012, uDay);
 
       // Brief high-contrast sakuga impact luminance flash on CRIT!
       col += vec3(0.26, 0.22, 0.14) * uImpact * uImpact;
@@ -534,6 +534,8 @@ function initBattle(difficulty = 'normal', heroType = 'scout', map = selectedMap
   animeFilmPass.uniforms.uDay.value = night ? 0 : 1;
   composer.addPass(animeFilmPass);
   composer.addPass(new OutputPass());
+  // Pre-compile scene & pooled VFX shaders once so the first attack has zero stutter
+  renderer.compile(scene, camera);
 
   elapsedPlayTime = 0;
   totalHits = 0;

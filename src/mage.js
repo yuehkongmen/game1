@@ -351,7 +351,13 @@ export class MageArsenal {
     this.boltHalo = new THREE.SpriteMaterial({ map: vfx.glowTex, color: CYAN, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false });
     this.beamGeo = new THREE.CylinderGeometry(1, 1, 1, 18, 1, true);
     this.beamGeo.translate(0, 0.5, 0); // base at the origin, grows along +y
+    this.circleGeo = new THREE.PlaneGeometry(1, 1);
     this._v = new THREE.Vector3();
+    this._tp = new THREE.Vector3();
+    this._prev = new THREE.Vector3();
+    this._seg = new THREE.Vector3();
+    this._dir = new THREE.Vector3();
+    this._up = new THREE.Vector3(0, 1, 0);
   }
 
   _tipOf(player) {
@@ -403,7 +409,7 @@ export class MageArsenal {
   startBeam(player, camera) {
     if (this.channel) return;
     const circle = new THREE.Mesh(
-      new THREE.PlaneGeometry(1, 1),
+      this.circleGeo,
       new THREE.MeshBasicMaterial({
         map: magicCircleTexture(),
         color: VIOLET,
@@ -415,6 +421,7 @@ export class MageArsenal {
         toneMapped: false,
       })
     );
+    circle.renderOrder = 6;
     this.scene.add(circle);
     this.channel = { t: 0, dur: 0.8, player, camera, circle, tick: 0 };
     sound.playChargeTick(0.3);
@@ -453,12 +460,21 @@ export class MageArsenal {
     }
 
     const length = from.distanceTo(end);
-    const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+    const q = new THREE.Quaternion().setFromUnitVectors(this._up, dir);
     const mk = (color, opacity, radius) => {
       const m = new THREE.Mesh(
         this.beamGeo,
-        new THREE.MeshBasicMaterial({ color, transparent: true, opacity, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false })
+        new THREE.MeshBasicMaterial({
+          color,
+          transparent: true,
+          opacity,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+          toneMapped: false,
+        })
       );
+      m.renderOrder = 6;
       m.position.copy(from);
       m.quaternion.copy(q);
       m.scale.set(radius, length, radius);
@@ -513,24 +529,26 @@ export class MageArsenal {
 
   update(dt) {
     // bolts
-    const tp = new THREE.Vector3();
+    const tp = this._tp;
+    const prev = this._prev;
+    const seg = this._seg;
     for (let i = this.bolts.length - 1; i >= 0; i--) {
       const b = this.bolts[i];
       b.life -= dt;
       if (b.target && b.target.parent) {
         // gentle homing toward the aimed part
         b.target.getWorldPosition(tp);
-        const want = tp.sub(b.pos).normalize().multiplyScalar(70);
-        b.vel.lerp(want, Math.min(1, dt * 5));
+        tp.sub(b.pos).normalize().multiplyScalar(70);
+        b.vel.lerp(tp, Math.min(1, dt * 5));
       }
-      const prev = b.pos.clone();
+      prev.copy(b.pos);
       b.pos.addScaledVector(b.vel, dt);
       b.core.position.copy(b.pos);
       b.halo.position.copy(b.pos);
       b.trail += dt;
-      if (b.trail > 0.025) {
+      if (b.trail > 0.035) {
         b.trail = 0;
-        this.vfx._spawnSprite(b.pos.clone(), Math.random() < 0.7 ? CYAN : VIOLET, 0.45, new THREE.Vector3(), 0.22, 0, -1.2);
+        this.vfx._spawnSprite(b.pos, Math.random() < 0.7 ? CYAN : VIOLET, 0.45, new THREE.Vector3(), 0.22, 0, -1.2);
       }
 
       const hit = this.boss.isDead ? null : this._bossPartNear(b.pos, 0.55);
@@ -544,7 +562,7 @@ export class MageArsenal {
         continue;
       }
       // walls, roofs, ground
-      const seg = b.pos.clone().sub(prev);
+      seg.copy(b.pos).sub(prev);
       const segLen = seg.length();
       let wall = b.pos.y <= 0.15;
       if (!wall && segLen > 0) {
@@ -564,10 +582,10 @@ export class MageArsenal {
       c.t += dt;
       const k = Math.min(1, c.t / c.dur);
       const from = this._tipOf(c.player);
-      const dir = new THREE.Vector3();
+      const dir = this._dir;
       c.camera.getWorldDirection(dir);
       c.circle.position.copy(from).addScaledVector(dir, 0.7);
-      c.circle.lookAt(c.circle.position.clone().add(dir));
+      c.circle.lookAt(c.circle.position.x + dir.x, c.circle.position.y + dir.y, c.circle.position.z + dir.z);
       c.circle.rotateZ(c.t * 3);
       c.circle.scale.setScalar(0.4 + k * 1.6);
       c.circle.material.opacity = 0.35 + k * 0.6;
@@ -610,8 +628,7 @@ export class MageArsenal {
     const c = this.channel;
     if (!c) return;
     this.scene.remove(c.circle);
-    c.circle.geometry.dispose();
-    c.circle.material.dispose();
+    c.circle.material.dispose(); // the plane geometry is shared
     this.channel = null;
   }
 }

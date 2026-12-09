@@ -200,7 +200,7 @@ export class SpellSystem {
         varying vec3 vV;
         varying vec3 vP;
         void main() {
-          float fres = pow(1.0 - abs(dot(normalize(vN), vV)), 2.2);
+          float fres = pow(max(1.0 - abs(dot(normalize(vN), vV)), 0.0001), 2.2);
           // hexagon-ish cells drifting upward
           vec2 uv = vec2(atan(vP.z, vP.x) * 3.0, vP.y * 4.0 - uTime * 0.6);
           vec2 g = abs(fract(uv) - 0.5);

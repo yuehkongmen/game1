@@ -423,7 +423,9 @@ export class TitanBoss {
 
     // 4. Realistic head (photo-projected face fitted to measured landmarks, baked AO), hair, hands, wire glasses
     this.headGroup = new THREE.Group();
-    this.headGroup.position.set(0, 1.55, 0.14); // chin just above the turtleneck, as in the photo
+    this.headGroup.position.set(0, 1.52, 0.14); // chin just above the turtleneck, as in the photo
+    // Slimmer oval head & tapered jawline matching the reference proportions (avoid broad square scan silhouette)
+    this.headGroup.scale.set(0.91, 1.05, 0.96);
     this.bones.head.add(this.headGroup);
 
     const realMats = [];
@@ -441,14 +443,33 @@ export class TitanBoss {
       detailMap.flipY = false; // glTF UV convention
       detailMap.anisotropy = 8;
     }
-    const headMat = createRealSkinMaterial({ map: faceTex, skin, detailMap, hairMask: !detailMap }); // generated head: vZone.g = hair density
+    const headMat = createRealSkinMaterial({ map: faceTex, skin, detailMap, detailStrength: 0.28, hairMask: !detailMap }); // generated head: vZone.g = hair density
     realMats.push(headMat);
-    this.headMesh = new THREE.Mesh(this.headGeo || new THREE.SphereGeometry(2.2, 48, 36), headMat);
+    // Gently taper the lower jaw & cheeks on the baked head geometry so the jawline is slender and clean
+    let shapedHeadGeo = this.headGeo;
+    if (shapedHeadGeo && !shapedHeadGeo.userData._jawTapered) {
+      shapedHeadGeo = shapedHeadGeo.clone();
+      const pos = shapedHeadGeo.getAttribute('position');
+      for (let i = 0; i < pos.count; i++) {
+        const x = pos.getX(i);
+        const y = pos.getY(i);
+        const z = pos.getZ(i);
+        if (y < -0.25 && y > -2.65) {
+          const t = THREE.MathUtils.smoothstep(-y, 0.25, 1.75) * (1 - THREE.MathUtils.smoothstep(-y, 2.0, 2.65));
+          const front = THREE.MathUtils.smoothstep(z, -0.4, 1.2);
+          pos.setX(i, x * (1 - 0.11 * t * (0.55 + 0.45 * front)));
+        }
+      }
+      pos.needsUpdate = true;
+      shapedHeadGeo.computeVertexNormals();
+      shapedHeadGeo.userData._jawTapered = true;
+    }
+    this.headMesh = new THREE.Mesh(shapedHeadGeo || new THREE.SphereGeometry(2.2, 48, 36), headMat);
     this.headMesh.castShadow = true;
     this.headGroup.add(this.headMesh);
 
     if (this.hairGeo) {
-      this.hairMat = createRealHairMaterial({ map: createHairStrandTexture(), skin });
+      this.hairMat = createRealHairMaterial({ map: createHairStrandTexture(), hairColor: new THREE.Color(0.018, 0.018, 0.022), skin });
       realMats.push(this.hairMat);
       this.hairMesh = new THREE.Mesh(this.hairGeo, this.hairMat);
       this.hairMesh.castShadow = true;
@@ -469,27 +490,27 @@ export class TitanBoss {
     this.realMats = realMats;
 
     const frameMat = new THREE.MeshStandardMaterial({
-      color: 0x8a6440, // antique-bronze wire frames, as in the photo
-      metalness: 0.55,
-      roughness: 0.3,
+      color: 0x262830, // sleek dark gunmetal thin wire round frames
+      metalness: 0.72,
+      roughness: 0.24,
     });
     this.lensMat = new THREE.MeshBasicMaterial({
-      color: 0xdff6ff,
+      color: 0xeaf8ff,
       transparent: true,
-      opacity: 0.06,
+      opacity: 0.08,
       depthWrite: false,
     });
 
-    const LENS_X = 0.6;
-    const LENS_R = 0.48;
-    const GLASSES_Z = 1.8; // lens plane: bridge rests on the scanned nose (bridge z ~1.74), ~1.6 cm in front of the lids
+    const LENS_X = 0.55;
+    const LENS_R = 0.42;
+    const GLASSES_Z = 1.82; // lens plane: bridge rests snugly on the nose
     const glassesGroup = new THREE.Group();
-    glassesGroup.position.set(0, 0.02, GLASSES_Z);
+    glassesGroup.position.set(0, 0.05, GLASSES_Z);
     for (const side of [-1, 1]) {
       const eye = new THREE.Group();
       eye.position.set(side * LENS_X, 0, 0);
-      eye.rotation.y = side * 0.1; // follow the curve of the face
-      const rim = new THREE.Mesh(new THREE.TorusGeometry(LENS_R, 0.014, 8, 64), frameMat);
+      eye.rotation.y = side * 0.09; // follow the curve of the face
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(LENS_R, 0.02, 8, 64), frameMat);
       eye.add(rim);
       const lens = new THREE.Mesh(new THREE.CircleGeometry(LENS_R - 0.01, 40), this.lensMat);
       lens.position.z = 0.004;
@@ -519,13 +540,13 @@ export class TitanBoss {
       pad.position.set(side * 0.16, -0.14, -0.1);
       glassesGroup.add(pad);
     }
-    // Arched bridge between the rims
+    // Low subtle bridge between the tight round rims
     const bridgeCurve = new THREE.QuadraticBezierCurve3(
-      new THREE.Vector3(-(LENS_X - LENS_R) - 0.01, 0.12, 0),
-      new THREE.Vector3(0, 0.24, -0.02),
-      new THREE.Vector3(LENS_X - LENS_R + 0.01, 0.12, 0)
+      new THREE.Vector3(-(LENS_X - LENS_R) - 0.01, 0.06, 0),
+      new THREE.Vector3(0, 0.13, -0.02),
+      new THREE.Vector3(LENS_X - LENS_R + 0.01, 0.06, 0)
     );
-    glassesGroup.add(new THREE.Mesh(new THREE.TubeGeometry(bridgeCurve, 16, 0.012, 6, false), frameMat));
+    glassesGroup.add(new THREE.Mesh(new THREE.TubeGeometry(bridgeCurve, 16, 0.016, 6, false), frameMat));
 
     this.glintSprite = new THREE.Sprite(
       new THREE.SpriteMaterial({

@@ -6,6 +6,61 @@ import { createAnimeMaterial, MotionRibbon } from './animeShader.js';
 import { createWaferShield } from './captain.js';
 import { MAGE_WEAPONS, MageArsenal } from './mage.js';
 
+const MAX_FLASH_LIGHTS = 6;
+const MAX_PARTICLES = 220;
+const MAX_CEL_PUFFS = 64;
+const MAX_SHOCKWAVES = 16;
+const MAX_SLASHES = 8;
+const MAX_LIGHTNINGS = 24;
+
+const SLASH_VERT = `
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+
+const SLASH_FRAG = `
+  uniform vec3 uPrimary;
+  uniform vec3 uSecondary;
+  uniform float uProgress;
+  varying vec2 vUv;
+
+  float hash(vec2 p) {
+    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
+  }
+  float noise(vec2 p) {
+    vec2 i = floor(p);
+    vec2 f = fract(p);
+    f = f * f * (3.0 - 2.0 * f);
+    return mix(
+      mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
+      mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x),
+      f.y
+    );
+  }
+
+  void main() {
+    float arcFade = clamp(sin(vUv.x * 3.14159265), 0.0, 1.0);
+    float n = noise(vec2(vUv.x * 16.0 - uProgress * 8.0, vUv.y * 6.0)) * 0.65
+            + noise(vec2(vUv.x * 32.0, vUv.y * 12.0)) * 0.35;
+
+    float radial = abs(vUv.y - 0.58) * 2.0 + (n - 0.5) * 0.45;
+    if (radial > 0.92 || arcFade < 0.002) discard;
+
+    // Ukiyo-e layers: white foam/flame crest + elemental wave + dark sumi-e ink outline!
+    vec3 col = mix(uSecondary, uPrimary, smoothstep(0.75, 0.2, radial));
+    float whiteCrest = smoothstep(0.28, 0.04, radial) + smoothstep(0.78, 0.90, radial) * 0.9;
+    col = mix(col, vec3(1.0, 0.99, 0.94), clamp(whiteCrest, 0.0, 1.0));
+    float inkBorder = smoothstep(0.84, 0.92, radial);
+    col = mix(col, vec3(0.05, 0.04, 0.09), inkBorder * 0.9);
+
+    float alpha = pow(max(arcFade, 0.0001), 0.55) * smoothstep(0.0, 0.03, arcFade) * (1.0 - uProgress);
+    gl_FragColor = vec4(col, alpha);
+  }
+`;
+
 export class VFXSystem {
   constructor(scene) {
     this.scene = scene;
@@ -18,8 +73,9 @@ export class VFXSystem {
 
     this.glowTex = createParticleSprite('glow');
     this.smokeTex = createParticleSprite('smoke');
-    this.ringGeo = new THREE.RingGeometry(0.62, 1.0, 44);
+    this.ringGeo = new THREE.RingGeometry(0.62, 1.0, 36);
     this.puffGeo = new THREE.IcosahedronGeometry(1, 2);
+    this.slashGeo = new THREE.RingGeometry(1.3, 4.8, 44, 2, -Math.PI * 0.85, Math.PI * 1.7);
 
     // Moody ufotable twilight smoke materials (zero white washout!)
     this.smokePuffMat = createAnimeMaterial({
@@ -37,44 +93,211 @@ export class VFXSystem {
       rimPower: 2.0,
       rimStrength: 0.92,
     });
+    this.coreWarmMat = new THREE.MeshBasicMaterial({
+      color: 0xffe89e,
+      transparent: true,
+      opacity: 0.88,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+    });
+    this.coreIceMat = new THREE.MeshBasicMaterial({
+      color: 0xc2f8ff,
+      transparent: true,
+      opacity: 0.88,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      toneMapped: false,
+    });
+
+    // Fixed PointLight pool: added once so scene light count never changes (avoids shader recompilation stutter!)
+    for (let i = 0; i < MAX_FLASH_LIGHTS; i++) {
+      const light = new THREE.PointLight(0xffffff, 0, 1, 1.5);
+      scene.add(light);
+      this.flashLights.push({ light, life: 0, maxLife: 1, baseIntensity: 0 });
+    }
+
+    // Pre-allocated sprite pool (recycled via .visible, zero runtime scene.add/remove or material.dispose)
+    this._particlePool = [];
+    for (let i = 0; i < MAX_PARTICLES; i++) {
+      const mat = new THREE.SpriteMaterial({
+        map: this.glowTex,
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+      });
+      const sprite = new THREE.Sprite(mat);
+      sprite.visible = false;
+      sprite.frustumCulled = false;
+      scene.add(sprite);
+      this._particlePool.push({
+        mesh: sprite,
+        vel: new THREE.Vector3(),
+        life: 0,
+        maxLife: 1,
+        gravity: 0,
+        grow: 0,
+        baseOpacity: 0.95,
+        active: false,
+      });
+    }
+    this._particleCursor = 0;
+
+    // Pre-allocated cel-puff pool
+    this._puffPool = [];
+    for (let i = 0; i < MAX_CEL_PUFFS; i++) {
+      const mesh = new THREE.Mesh(this.puffGeo, this.smokePuffMat);
+      mesh.visible = false;
+      scene.add(mesh);
+      this._puffPool.push({
+        mesh,
+        vel: new THREE.Vector3(),
+        life: 0,
+        maxLife: 1,
+        gravity: 0,
+        grow: 0,
+        initSize: 1,
+        active: false,
+      });
+    }
+    this._puffCursor = 0;
+
+    // Pre-allocated shockwave ring pool
+    this._shockwavePool = [];
+    for (let i = 0; i < MAX_SHOCKWAVES; i++) {
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0xffaa33,
+        side: THREE.DoubleSide,
+        transparent: true,
+        opacity: 0,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2,
+      });
+      const mesh = new THREE.Mesh(this.ringGeo, mat);
+      mesh.rotation.x = -Math.PI / 2;
+      mesh.renderOrder = 4;
+      mesh.visible = false;
+      scene.add(mesh);
+      this._shockwavePool.push({ mesh, life: 0, maxLife: 0.52, maxRadius: 18, active: false });
+    }
+    this._shockwaveCursor = 0;
+
+    // Pre-allocated ufotable slash-arc pool (pre-compiled shader, zero per-swing compile hitch!)
+    this._slashPool = [];
+    for (let i = 0; i < MAX_SLASHES; i++) {
+      const mat = new THREE.ShaderMaterial({
+        side: THREE.DoubleSide,
+        transparent: true,
+        depthWrite: false,
+        polygonOffset: true,
+        polygonOffsetFactor: -2,
+        polygonOffsetUnits: -2,
+        uniforms: {
+          uPrimary: { value: new THREE.Color(0x2ec8ff) },
+          uSecondary: { value: new THREE.Color(0x0e4cb5) },
+          uProgress: { value: 0.0 },
+        },
+        vertexShader: SLASH_VERT,
+        fragmentShader: SLASH_FRAG,
+      });
+      const mesh = new THREE.Mesh(this.slashGeo, mat);
+      mesh.rotation.order = 'YXZ';
+      mesh.renderOrder = 6;
+      mesh.visible = false;
+      scene.add(mesh);
+      this._slashPool.push({ mesh, life: 0, maxLife: 0.30, active: false });
+    }
+    this._slashCursor = 0;
   }
 
   _spawnSprite(pos, color, size, vel, life, gravity, grow, additive = true) {
-    const mat = new THREE.SpriteMaterial({
-      map: additive ? this.glowTex : this.smokeTex,
-      color,
-      transparent: true,
-      opacity: additive ? 0.95 : 0.48,
-      blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
-      depthWrite: false,
-    });
-    const sprite = new THREE.Sprite(mat);
-    sprite.position.copy(pos);
-    sprite.scale.setScalar(size);
-    this.scene.add(sprite);
-    this.particles.push({
-      mesh: sprite,
-      vel,
-      life,
-      maxLife: life,
-      gravity,
-      grow,
-      baseOpacity: additive ? 0.95 : 0.45,
-    });
+    let slot = null;
+    for (let k = 0; k < MAX_PARTICLES; k++) {
+      const idx = (this._particleCursor + k) % MAX_PARTICLES;
+      if (!this._particlePool[idx].active) {
+        slot = this._particlePool[idx];
+        this._particleCursor = (idx + 1) % MAX_PARTICLES;
+        break;
+      }
+    }
+    if (!slot) {
+      slot = this._particlePool[this._particleCursor];
+      this._particleCursor = (this._particleCursor + 1) % MAX_PARTICLES;
+    } else {
+      this.particles.push(slot);
+    }
+
+    const mat = slot.mesh.material;
+    const wantMap = additive ? this.glowTex : this.smokeTex;
+    const wantBlend = additive ? THREE.AdditiveBlending : THREE.NormalBlending;
+    if (mat.map !== wantMap) {
+      mat.map = wantMap;
+      mat.needsUpdate = true;
+    }
+    if (mat.blending !== wantBlend) {
+      mat.blending = wantBlend;
+      mat.needsUpdate = true;
+    }
+    mat.color.setHex(color);
+    mat.opacity = additive ? 0.95 : 0.48;
+
+    slot.mesh.position.copy(pos);
+    slot.mesh.scale.setScalar(size);
+    slot.mesh.visible = true;
+    slot.vel.copy(vel);
+    slot.life = life;
+    slot.maxLife = life;
+    slot.gravity = gravity;
+    slot.grow = grow;
+    slot.baseOpacity = additive ? 0.95 : 0.45;
+    slot.active = true;
   }
 
   _spawnCelPuff(pos, mat, initSize, vel, life, gravity, grow) {
-    const mesh = new THREE.Mesh(this.puffGeo, mat);
-    mesh.position.copy(pos);
-    mesh.scale.setScalar(initSize);
-    mesh.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
-    this.scene.add(mesh);
-    this.celPuffs.push({ mesh, vel, life, maxLife: life, gravity, grow, initSize });
+    let slot = null;
+    for (let k = 0; k < MAX_CEL_PUFFS; k++) {
+      const idx = (this._puffCursor + k) % MAX_CEL_PUFFS;
+      if (!this._puffPool[idx].active) {
+        slot = this._puffPool[idx];
+        this._puffCursor = (idx + 1) % MAX_CEL_PUFFS;
+        break;
+      }
+    }
+    if (!slot) {
+      slot = this._puffPool[this._puffCursor];
+      this._puffCursor = (this._puffCursor + 1) % MAX_CEL_PUFFS;
+    } else {
+      this.celPuffs.push(slot);
+    }
+
+    slot.mesh.material = mat;
+    slot.mesh.position.copy(pos);
+    slot.mesh.scale.setScalar(initSize);
+    slot.mesh.rotation.set(Math.random() * 6, Math.random() * 6, Math.random() * 6);
+    slot.mesh.visible = true;
+    slot.vel.copy(vel);
+    slot.life = life;
+    slot.maxLife = life;
+    slot.gravity = gravity;
+    slot.grow = grow;
+    slot.initSize = initSize;
+    slot.active = true;
   }
 
   // 3D Jagged Zenitsu / Thunder-Breathing Lightning Arcs!
   spawnLightningBurst(center, color = 0xffe455, boltCount = 5, radius = 6.5) {
     for (let b = 0; b < boltCount; b++) {
+      if (this.lightnings.length >= MAX_LIGHTNINGS) {
+        const old = this.lightnings.shift();
+        this.scene.remove(old.mesh);
+        old.mesh.geometry.dispose();
+        old.mesh.material.dispose();
+      }
       const pts = [center.clone()];
       const dir = new THREE.Vector3(
         (Math.random() - 0.5) * 2,
@@ -82,7 +305,7 @@ export class VFXSystem {
         (Math.random() - 0.5) * 2
       ).normalize();
 
-      const segs = 7;
+      const segs = 6;
       for (let s = 1; s <= segs; s++) {
         const p = center.clone().addScaledVector(dir, (s / segs) * radius);
         p.x += (Math.random() - 0.5) * 2.1;
@@ -92,11 +315,12 @@ export class VFXSystem {
       }
 
       const curve = new THREE.CatmullRomCurve3(pts);
-      const geo = new THREE.TubeGeometry(curve, 14, 0.085, 5, false);
+      const geo = new THREE.TubeGeometry(curve, 10, 0.085, 4, false);
       const mat = new THREE.MeshBasicMaterial({
         color: b % 2 === 0 ? color : 0x7ef6ff,
         transparent: true,
         opacity: 1.0,
+        depthWrite: false,
       });
       const mesh = new THREE.Mesh(geo, mat);
       this.scene.add(mesh);
@@ -105,13 +329,25 @@ export class VFXSystem {
   }
 
   spawnFlashLight(pos, color = 0xff8833, intensity = 65, distance = 38, duration = 0.35) {
-    const light = new THREE.PointLight(color, intensity, distance, 1.5);
-    light.position.copy(pos);
-    this.scene.add(light);
-    this.flashLights.push({ light, life: duration, maxLife: duration, baseIntensity: intensity });
+    let best = this.flashLights[0];
+    for (let i = 0; i < this.flashLights.length; i++) {
+      const fl = this.flashLights[i];
+      if (fl.life <= 0) {
+        best = fl;
+        break;
+      }
+      if (fl.light.intensity < best.light.intensity) best = fl;
+    }
+    best.light.color.setHex(color);
+    best.light.intensity = intensity;
+    best.light.distance = distance;
+    best.light.position.copy(pos);
+    best.life = duration;
+    best.maxLife = duration;
+    best.baseIntensity = intensity;
   }
 
-  spawnHitBurst(pos, color = 0xffdf55, count = 18) {
+  spawnHitBurst(pos, color = 0xffdf55, count = 18, flash = true) {
     for (let i = 0; i < count; i++) {
       const vel = new THREE.Vector3(
         (Math.random() - 0.5) * 28,
@@ -129,23 +365,23 @@ export class VFXSystem {
         true
       );
     }
-    this.spawnFlashLight(pos, color, 32, 18, 0.16);
+    if (flash) this.spawnFlashLight(pos, color, 32, 18, 0.16);
   }
 
   spawnExplosion(pos, color = 0xff6622, scale = 1.0) {
     this.spawnFlashLight(pos, color, 95 * scale, 52 * scale, 0.45);
 
-    const coreMat = new THREE.MeshBasicMaterial({ color: color === 0x55e2ff ? 0xc2f8ff : 0xffe89e });
-    this._spawnCelPuff(pos, coreMat, 1.2 * scale, new THREE.Vector3(0, 1.2, 0), 0.22, 0, 11 * scale);
+    const coreMat = color === 0x55e2ff || color === 0x9ff4ff ? this.coreIceMat : this.coreWarmMat;
+    this._spawnCelPuff(pos, coreMat, 1.0 * scale, new THREE.Vector3(0, 1.2, 0), 0.22, 0, 7.5 * scale);
 
-    const puffCount = Math.round(9 * scale);
+    const puffCount = Math.round(7 * scale);
     for (let i = 0; i < puffCount; i++) {
       const vel = new THREE.Vector3(
         (Math.random() - 0.5) * 18 * scale,
         (Math.random() * 12 + 3) * scale,
         (Math.random() - 0.5) * 18 * scale
       );
-      const isDark = i % 2 === 0 && color !== 0x55e2ff;
+      const isDark = i % 2 === 0 && color !== 0x55e2ff && color !== 0x9ff4ff;
       this._spawnCelPuff(
         pos.clone().add(new THREE.Vector3((Math.random() - 0.5) * 2, (Math.random() - 0.5) * 2, (Math.random() - 0.5) * 2)),
         isDark ? this.darkSmokeMat : this.smokePuffMat,
@@ -157,7 +393,7 @@ export class VFXSystem {
       );
     }
 
-    const sparkCount = Math.round(24 * scale);
+    const sparkCount = Math.round(20 * scale);
     for (let i = 0; i < sparkCount; i++) {
       const c = i % 3 === 0 ? 0xffffff : color;
       const vel = new THREE.Vector3(
@@ -178,7 +414,7 @@ export class VFXSystem {
     }
 
     // Crackling lightning arcs on explosions!
-    this.spawnLightningBurst(pos, color === 0x55e2ff ? 0x7ef8ff : 0xffdd55, 6, 8.5 * scale);
+    this.spawnLightningBurst(pos, color === 0x55e2ff || color === 0x9ff4ff ? 0x7ef8ff : 0xffdd55, 5, 8.5 * scale);
     this.spawnShockwave(pos, color, 16 * scale);
     this.spawnShockwave(pos.clone().add(new THREE.Vector3(0, 0.35, 0)), 0xffffff, 11 * scale);
   }
@@ -200,88 +436,65 @@ export class VFXSystem {
   }
 
   spawnShockwave(pos, color = 0xffaa33, maxRadius = 18) {
-    const mat = new THREE.MeshBasicMaterial({
-      color,
-      side: THREE.DoubleSide,
-      transparent: true,
-      opacity: 0.92,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    });
-    const mesh = new THREE.Mesh(this.ringGeo, mat);
-    mesh.position.copy(pos);
-    mesh.rotation.x = -Math.PI / 2;
-    this.scene.add(mesh);
-    this.shockwaves.push({ mesh, life: 0.52, maxLife: 0.52, maxRadius });
+    let slot = null;
+    for (let k = 0; k < MAX_SHOCKWAVES; k++) {
+      const idx = (this._shockwaveCursor + k) % MAX_SHOCKWAVES;
+      if (!this._shockwavePool[idx].active) {
+        slot = this._shockwavePool[idx];
+        this._shockwaveCursor = (idx + 1) % MAX_SHOCKWAVES;
+        break;
+      }
+    }
+    if (!slot) {
+      slot = this._shockwavePool[this._shockwaveCursor];
+      this._shockwaveCursor = (this._shockwaveCursor + 1) % MAX_SHOCKWAVES;
+    } else {
+      this.shockwaves.push(slot);
+    }
+
+    slot.mesh.material.color.setHex(color);
+    slot.mesh.material.opacity = 0.92;
+    slot.mesh.position.set(pos.x, Math.max(pos.y, 0.14), pos.z);
+    slot.mesh.scale.setScalar(1);
+    slot.mesh.visible = true;
+    slot.life = 0.52;
+    slot.maxLife = 0.52;
+    slot.maxRadius = maxRadius;
+    slot.active = true;
   }
 
   // ufotable Ukiyo-e Water-Wheel / Hinokami Sun-Halo Breathing Sword Slash Shader!!
   spawnSlashArc(pos, yaw, pitch, isCrit = false) {
-    const geo = new THREE.RingGeometry(1.3, 4.8, 48, 2, -Math.PI * 0.85, Math.PI * 1.7);
-    const mat = new THREE.ShaderMaterial({
-      side: THREE.DoubleSide,
-      transparent: true,
-      depthWrite: false,
-      uniforms: {
-        uPrimary: { value: new THREE.Color(isCrit ? 0xff9918 : 0x2ec8ff) },
-        uSecondary: { value: new THREE.Color(isCrit ? 0xd81828 : 0x0e4cb5) },
-        uProgress: { value: 0.0 },
-      },
-      vertexShader: `
-        varying vec2 vUv;
-        void main() {
-          vUv = uv;
-          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
-        }
-      `,
-      fragmentShader: `
-        uniform vec3 uPrimary;
-        uniform vec3 uSecondary;
-        uniform float uProgress;
-        varying vec2 vUv;
+    let slot = null;
+    for (let k = 0; k < MAX_SLASHES; k++) {
+      const idx = (this._slashCursor + k) % MAX_SLASHES;
+      if (!this._slashPool[idx].active) {
+        slot = this._slashPool[idx];
+        this._slashCursor = (idx + 1) % MAX_SLASHES;
+        break;
+      }
+    }
+    if (!slot) {
+      slot = this._slashPool[this._slashCursor];
+      this._slashCursor = (this._slashCursor + 1) % MAX_SLASHES;
+    } else {
+      this.slashes.push(slot);
+    }
 
-        float hash(vec2 p) {
-          return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453);
-        }
-        float noise(vec2 p) {
-          vec2 i = floor(p);
-          vec2 f = fract(p);
-          f = f * f * (3.0 - 2.0 * f);
-          return mix(
-            mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x),
-            mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), f.x),
-            f.y
-          );
-        }
-
-        void main() {
-          float arcFade = sin(vUv.x * 3.14159265);
-          float n = noise(vec2(vUv.x * 16.0 - uProgress * 8.0, vUv.y * 6.0)) * 0.65
-                  + noise(vec2(vUv.x * 32.0, vUv.y * 12.0)) * 0.35;
-
-          float radial = abs(vUv.y - 0.58) * 2.0 + (n - 0.5) * 0.45;
-          if (radial > 0.92) discard;
-
-          // Ukiyo-e layers: white foam/flame crest + elemental wave + dark sumi-e ink outline!
-          vec3 col = mix(uSecondary, uPrimary, smoothstep(0.75, 0.2, radial));
-          float whiteCrest = smoothstep(0.28, 0.04, radial) + smoothstep(0.78, 0.90, radial) * 0.9;
-          col = mix(col, vec3(1.0, 0.99, 0.94), clamp(whiteCrest, 0.0, 1.0));
-          float inkBorder = smoothstep(0.84, 0.92, radial);
-          col = mix(col, vec3(0.05, 0.04, 0.09), inkBorder * 0.9);
-
-          float alpha = pow(arcFade, 0.55) * (1.0 - uProgress);
-          gl_FragColor = vec4(col, alpha);
-        }
-      `,
-    });
-    const mesh = new THREE.Mesh(geo, mat);
+    const mesh = slot.mesh;
+    const u = mesh.material.uniforms;
+    u.uPrimary.value.setHex(isCrit ? 0xff9918 : 0x2ec8ff);
+    u.uSecondary.value.setHex(isCrit ? 0xd81828 : 0x0e4cb5);
+    u.uProgress.value = 0.0;
     mesh.position.copy(pos);
-    mesh.rotation.order = 'YXZ';
+    mesh.scale.setScalar(1);
     mesh.rotation.y = yaw;
     mesh.rotation.x = Math.PI / 2 + pitch * 0.4 + (Math.random() - 0.5) * 0.5;
     mesh.rotation.z = Math.random() * Math.PI * 2;
-    this.scene.add(mesh);
-    this.slashes.push({ mesh, life: 0.30, maxLife: 0.30 });
+    mesh.visible = true;
+    slot.life = 0.30;
+    slot.maxLife = 0.30;
+    slot.active = true;
   }
 
   update(dt) {
@@ -289,8 +502,8 @@ export class VFXSystem {
       const p = this.particles[i];
       p.life -= dt;
       if (p.life <= 0) {
-        this.scene.remove(p.mesh);
-        p.mesh.material.dispose();
+        p.mesh.visible = false;
+        p.active = false;
         this.particles.splice(i, 1);
         continue;
       }
@@ -306,7 +519,8 @@ export class VFXSystem {
       const cp = this.celPuffs[i];
       cp.life -= dt;
       if (cp.life <= 0) {
-        this.scene.remove(cp.mesh);
+        cp.mesh.visible = false;
+        cp.active = false;
         this.celPuffs.splice(i, 1);
         continue;
       }
@@ -333,23 +547,24 @@ export class VFXSystem {
       lt.mesh.material.opacity = (lt.life / lt.maxLife) * (Math.random() > 0.25 ? 1.0 : 0.2);
     }
 
-    for (let i = this.flashLights.length - 1; i >= 0; i--) {
+    for (let i = 0; i < this.flashLights.length; i++) {
       const fl = this.flashLights[i];
+      if (fl.life <= 0) continue;
       fl.life -= dt;
       if (fl.life <= 0) {
-        this.scene.remove(fl.light);
-        this.flashLights.splice(i, 1);
-        continue;
+        fl.life = 0;
+        fl.light.intensity = 0;
+      } else {
+        fl.light.intensity = fl.baseIntensity * (fl.life / fl.maxLife);
       }
-      fl.light.intensity = fl.baseIntensity * (fl.life / fl.maxLife);
     }
 
     for (let i = this.shockwaves.length - 1; i >= 0; i--) {
       const s = this.shockwaves[i];
       s.life -= dt;
       if (s.life <= 0) {
-        this.scene.remove(s.mesh);
-        s.mesh.material.dispose();
+        s.mesh.visible = false;
+        s.active = false;
         this.shockwaves.splice(i, 1);
         continue;
       }
@@ -363,9 +578,8 @@ export class VFXSystem {
       const sl = this.slashes[i];
       sl.life -= dt;
       if (sl.life <= 0) {
-        this.scene.remove(sl.mesh);
-        sl.mesh.geometry.dispose();
-        sl.mesh.material.dispose();
+        sl.mesh.visible = false;
+        sl.active = false;
         this.slashes.splice(i, 1);
         continue;
       }
@@ -471,6 +685,13 @@ export class WeaponSystem {
     this.time = 0;
     this.shieldRibbon = null;
     this.lastShieldPos = new THREE.Vector3();
+    this.spearShaftGeo = new THREE.CylinderGeometry(0.10, 0.13, 2.2, 8);
+    this.spearShaftMat = new THREE.MeshStandardMaterial({ color: 0x3a404a, metalness: 0.7, roughness: 0.3 });
+    this.spearTipGeo = new THREE.ConeGeometry(0.18, 0.55, 8);
+    this.cannonGeo = new THREE.SphereGeometry(0.52, 14, 12);
+    this.cannonMat = new THREE.MeshStandardMaterial({ color: 0xff5522, emissive: 0xff4400, emissiveIntensity: 2.0, roughness: 0.3 });
+    this.cryoGeo = new THREE.OctahedronGeometry(0.48, 1);
+    this.cryoMat = new THREE.MeshStandardMaterial({ color: 0x72ecff, emissive: 0x1cb8ff, emissiveIntensity: 2.2, roughness: 0.15 });
     this.mage = this.list.some((w) => w.type === 'bolt' || w.type === 'beam')
       ? new MageArsenal({ scene, gameWorld, boss, vfx, onDamagePopup, onCameraShake, onImpact })
       : null;
@@ -716,7 +937,7 @@ export class WeaponSystem {
       const res = this.boss.takeDamage(baseDmg, bestHit.part, bestHit.point, 1.35);
       this.vfx.spawnSlashArc(bestHit.point, player.yaw, player.pitch, res.isCrit);
       if (res.isCrit) {
-        this.vfx.spawnSlashArc(bestHit.point, player.yaw + 0.5, -player.pitch, true);
+        this.vfx.spawnSlashArc(bestHit.point.clone().add(new THREE.Vector3(0, 0.15, 0)), player.yaw + 0.5, -player.pitch, true);
         this.vfx.spawnLightningBurst(bestHit.point, 0xffd54a, 6, 7.5);
         if (this.onImpact) this.onImpact(1.0);
       }
@@ -739,17 +960,11 @@ export class WeaponSystem {
     origin.addScaledVector(dir, 1.4);
 
     const group = new THREE.Group();
-    const shaft = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.10, 0.13, 2.2, 8),
-      new THREE.MeshStandardMaterial({ color: 0x3a404a, metalness: 0.7, roughness: 0.3 })
-    );
+    const shaft = new THREE.Mesh(this.spearShaftGeo, this.spearShaftMat);
     shaft.rotation.x = Math.PI / 2;
     group.add(shaft);
 
-    const tip = new THREE.Mesh(
-      new THREE.ConeGeometry(0.18, 0.55, 8),
-      new THREE.MeshStandardMaterial({ color: 0xffbb33, emissive: 0xff7700, emissiveIntensity: 2.4 })
-    );
+    const tip = new THREE.Mesh(this.spearTipGeo, new THREE.MeshStandardMaterial({ color: 0xffbb33, emissive: 0xff7700, emissiveIntensity: 2.4 }));
     tip.rotation.x = Math.PI / 2;
     tip.position.z = 1.25;
     group.add(tip);
@@ -782,10 +997,7 @@ export class WeaponSystem {
     origin.addScaledVector(dir, 1.8);
 
     const r = 0.52;
-    const mesh = new THREE.Mesh(
-      new THREE.SphereGeometry(r, 14, 12),
-      new THREE.MeshStandardMaterial({ color: 0xff5522, emissive: 0xff4400, emissiveIntensity: 2.0, roughness: 0.3 })
-    );
+    const mesh = new THREE.Mesh(this.cannonGeo, this.cannonMat);
     mesh.castShadow = true;
     mesh.position.copy(origin);
     this.scene.add(mesh);
@@ -816,15 +1028,7 @@ export class WeaponSystem {
     origin.addScaledVector(dir, 1.5);
 
     const r = 0.48;
-    const mesh = new THREE.Mesh(
-      new THREE.OctahedronGeometry(r, 1),
-      new THREE.MeshStandardMaterial({
-        color: 0x72ecff,
-        emissive: 0x1cb8ff,
-        emissiveIntensity: 2.2,
-        roughness: 0.15,
-      })
-    );
+    const mesh = new THREE.Mesh(this.cryoGeo, this.cryoMat);
     mesh.position.copy(origin);
     this.scene.add(mesh);
 
@@ -867,6 +1071,7 @@ export class WeaponSystem {
       }
     }
     this.scene.remove(p.mesh);
+    if (p.tipMat) p.tipMat.dispose();
   }
 
   _findClosestBossPart(pos, maxDist) {
@@ -969,8 +1174,8 @@ export class WeaponSystem {
         if (p.type === 'cryo') {
           p.mesh.rotation.x += dt * 7;
           p.mesh.rotation.y += dt * 5;
-        } else if (Math.random() < 0.7) {
-          this.vfx.spawnHitBurst(p.mesh.position, 0xff7722, 2);
+        } else if (Math.random() < 0.5) {
+          this.vfx._spawnSprite(p.mesh.position, 0xff7722, 0.75, new THREE.Vector3((Math.random() - 0.5) * 4, Math.random() * 3, (Math.random() - 0.5) * 4), 0.25, 4, -0.6, true);
         }
 
         const hitBoss = this._findClosestBossPart(p.mesh.position, p.type === 'cannon' ? 2.6 : 3.2);

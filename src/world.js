@@ -248,7 +248,7 @@ export class GameWorld {
           }
 
           float moonDot = max(dot(vDir, moonDir), 0.0);
-          sky += vec3(0.42, 0.62, 1.0) * pow(moonDot, 9.0) * 0.48;
+          sky += vec3(0.42, 0.62, 1.0) * pow(max(moonDot, 0.0001), 9.0) * 0.48;
           float moonDisc = smoothstep(0.9935, 0.9948, moonDot);
           float crater = noise(vDir.xy * 36.0) * 0.12;
           sky = mix(sky, vec3(1.0, 0.98, 0.90) * (1.08 - crater), moonDisc);
@@ -339,7 +339,7 @@ export class GameWorld {
         void main() {
           float edgeX = sin(vUv.x * 3.14159265);
           float fadeY = smoothstep(0.0, 0.35, vUv.y) * smoothstep(1.0, 0.2, vUv.y);
-          float alpha = pow(edgeX, 1.8) * fadeY * uOpacity;
+          float alpha = pow(max(edgeX, 0.0001), 1.8) * fadeY * uOpacity;
           gl_FragColor = vec4(uColor, alpha);
         }
       `,

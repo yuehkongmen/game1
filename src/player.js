@@ -754,8 +754,9 @@ export class Player {
     // afterimage trail between the two points
     for (let i = 0; i <= 8; i++) {
       const p = start.clone().lerp(end, i / 8);
-      this.vfx.spawnHitBurst(p, 0x8fe9ff, 2);
+      this.vfx.spawnHitBurst(p, 0x8fe9ff, 2, false);
     }
+    this.vfx.spawnFlashLight(end, 0x8fe9ff, 28, 16, 0.16);
     this.vfx.spawnShockwave(start.clone(), 0x8fe9ff, 2.4);
     return true;
   }

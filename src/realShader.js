@@ -142,9 +142,9 @@ export function createRealSkinMaterial({ map = null, skin = new THREE.Color(0.7,
         vec3 light = vec3(1.0, 0.97, 0.93) * diff * 0.72
                    + ambientLight(N) * 0.42 * ao
                    + vec3(1.0, 0.8, 0.62) * fill * 0.12;
-        // The photo already carries real light and shadow: keep the 3D light gentle there
-        vec3 flatLight = vec3(0.98) * mix(1.0, ao, 0.55) * (0.86 + 0.14 * diff);
-        light = mix(light, flatLight, w * 0.38);
+        // The photo already carries real light and shadow: preserve facial likeness cleanly under 3D light
+        vec3 flatLight = vec3(0.99) * mix(1.0, ao, 0.45) * (0.88 + 0.12 * diff);
+        light = mix(light, flatLight, w * 0.56);
         // photo eyes over the scan's closed lids: shade them flat (the lid slit must not draw a line across the iris)
         float eyeK = smoothstep(0.16, 0.36, length(vec2(abs(vObjPos.x) - 0.6, (vObjPos.y - 0.07) * 1.5)));
         light = mix(light, vec3(0.97), (1.0 - eyeK) * w);
@@ -154,13 +154,13 @@ export function createRealSkinMaterial({ map = null, skin = new THREE.Color(0.7,
 
         // Soft dielectric sheen (oily T-zone / lips catch light)
         vec3 H = normalize(L + V);
-        float fres = 0.04 + 0.96 * pow(1.0 - ndv, 5.0);
+        float fres = 0.04 + 0.96 * pow(max(1.0 - ndv, 0.0001), 5.0);
         float spec = pow(max(dot(N, H), 0.0), 42.0) * (0.55 + 0.9 * pores);
         // no sheen on the photo's eyes: the scan's closed lids would catch it as a white streak across the iris
         col += vec3(1.0, 0.95, 0.9) * spec * (0.07 + fres * 0.25) * ao * mix(0.05, 1.0, max(eyeK, 1.0 - w));
 
         // Faint scene rim so the head still belongs to the anime world
-        float rim = pow(1.0 - ndv, 3.0);
+        float rim = pow(max(1.0 - ndv, 0.0001), 3.0);
         col += vec3(1.0, 0.75, 0.5) * rim * fill * 0.1 * ao;
 
         // The game's anime grade boosts saturation (x1.16) and warmth; pre-compensate so skin stays natural
@@ -229,8 +229,8 @@ export function createRealHairMaterial({ map = null, hairColor = new THREE.Color
         float density = clamp(vZone.a, 0.0, 1.0);
         // Preserve zero density at the boundary; irregularity grows inside the baked fade.
         density = clamp(density + (variation - 0.5) * 0.22 * density * (1.0 - density), 0.0, 1.0);
-        float coverage = 0.97 * smoothstep(0.0, 0.6, density);
-        float edge = smoothstep(0.0, 0.12, density);
+        float coverage = 0.99 * smoothstep(0.0, 0.48, density);
+        float edge = smoothstep(0.0, 0.10, density);
 
         // Isotropic, head-local stipple: a cell is about 0.7 mm (1 unit = 50 mm).
         vec3 p = vObjPos * 72.0;
@@ -273,7 +273,7 @@ export function createRealHairMaterial({ map = null, hairColor = new THREE.Color
         float sheen = pow(max(dot(N, H), 0.0), 3.0) * anisotropy
                     * smoothstep(-0.1, 0.4, ndl) * ao;
         hairLit += vec3(0.85, 0.82, 0.78) * sheen * 0.035 * (0.7 + 0.3 * shade);
-        float fuzz = pow(1.0 - ndv, 6.0) * (0.35 + 0.65 * fill) * ao;
+        float fuzz = pow(max(1.0 - ndv, 0.0001), 6.0) * (0.35 + 0.65 * fill) * ao;
         hairLit += uHairColor * fuzz * 0.28;
 
         // A thin cool stubble tint between fibres, strongest through the skin fade.
