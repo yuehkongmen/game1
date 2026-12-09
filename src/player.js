@@ -225,7 +225,7 @@ export class Player {
 
     this.weaponModels = [];
     // 'scout' = the original corps hero; 'captain' = 台積電隊長 (throws his wafer shield, weapon slot 0);
-    // 'mage' = 星見魔導士 (flies instead of using wires; bolts + star beam live in mage.js)
+    // 'mage' = 發福莉蓮 (flies instead of using wires; bolts + beam live in mage.js)
     this.heroType = heroType === 'captain' && captainGeo ? 'captain' : heroType === 'mage' ? 'mage' : 'scout';
     this.shieldInHand = true;
     this.equippedIndex = 0;

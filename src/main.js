@@ -287,7 +287,7 @@ const AnimeFilmShader = {
 };
 
 // Hotbar: the hero's 4 weapons (keys 1-4) followed by the 5 spells (keys 5-9)
-const WEAPON_ICONS = { blades: '⚔️', spear: '🔱', cannon: '💥', cryo: '❄️', shield: '🛡️', bolt: '✨', beam: '🌠' };
+const WEAPON_ICONS = { blades: '⚔️', spear: '🔱', cannon: '💥', cryo: '❄️', shield: '🛡️', bolt: '🍰', beam: '⚡' };
 function hotbarSlots() {
   const wl = weapons ? weapons.list : WEAPONS;
   const out = wl.map((w, i) => ({
@@ -350,7 +350,7 @@ function isSpellSlot() {
   return !!weapons && activeSlot >= weapons.list.length;
 }
 
-// 星見魔導士 has only her three skills: no spells, wires, shield or tiers
+// 發福莉蓮 has only her three skills: no spells, wires, shield or tiers
 function isMage() {
   return !!player && player.heroType === 'mage';
 }
@@ -692,7 +692,7 @@ function launchGame(opts) {
   if (heroType === 'captain' && !isCaptainUnlocked()) heroType = 'scout';
   if (heroType === 'mage' && run.mode === 'story') {
     heroType = 'scout'; // the story's lessons use wires and spells
-    showToast('📖 故事模式使用調查兵團精銳；星見魔導士請用「直接討伐」');
+    showToast('📖 故事模式使用調查兵團精銳；發福莉蓮請用「直接討伐」');
   }
   currentDifficulty = difficulty;
   initBattle(difficulty, heroType, run.mode === 'story' ? 'meadow' : selectedMap);
@@ -820,7 +820,7 @@ function changeTier(d) {
 function openBook() {
   if (gameState !== 'playing') return;
   if (isMage()) {
-    showToast('🌟 星見魔導士只用三個技能：魔法彈・飛行・星隕光束');
+    showToast('🍰 發福莉蓮只用三個技能：發福魔彈・飛行・佐爾特拉胖');
     return;
   }
   gameState = 'book';
@@ -971,7 +971,7 @@ if (touchMode) {
     hook: (slot, down) => {
       if (!player) return;
       if (isMage()) {
-        if (down && gameState === 'playing') weapons.fireWeapon(1, player, camera); // 星隕光束
+        if (down && gameState === 'playing') weapons.fireWeapon(1, player, camera); // 佐爾特拉胖
         return;
       }
       if (down && gameState === 'playing') {
@@ -1070,7 +1070,7 @@ window.addEventListener('keydown', (e) => {
 
   // Dual ODM Wires: Q (left wire) and E (right wire)
   if ((e.code === 'KeyQ' || e.code === 'KeyE') && !e.repeat && isMage()) {
-    weapons.fireWeapon(1, player, camera); // 星隕光束
+    weapons.fireWeapon(1, player, camera); // 佐爾特拉胖
   } else {
     if (e.code === 'KeyQ' && !e.repeat) player.shootHook(0, camera);
     if (e.code === 'KeyE' && !e.repeat) player.shootHook(1, camera);
@@ -1121,7 +1121,7 @@ window.addEventListener('mousedown', (e) => {
     lastPointerY = e.clientY;
   } else if (e.button === 2) {
     if (isMage()) {
-      weapons.fireWeapon(1, player, camera); // 星隕光束
+      weapons.fireWeapon(1, player, camera); // 佐爾特拉胖
       return;
     }
     player.mouseRight = true;
@@ -1207,7 +1207,7 @@ function updateHUD(dt) {
   if (aim.inRange) {
     if (aim.bossPart === 'nape') {
       crosshair.classList.add('nape-lock');
-      chLabel.textContent = `後頸弱點 ${Math.round(aim.distance)}m ${isMage() ? '[光束！]' : '[右鍵抓取]'}`;
+      chLabel.textContent = `後頸弱點 ${Math.round(aim.distance)}m ${isMage() ? '[佐爾特拉胖！]' : '[右鍵抓取]'}`;
     } else if (aim.isBoss) {
       crosshair.classList.add('boss-target');
       const partLabels = { head: '眼鏡頭部', leg: '腳踝(易倒地)', torso: '巨人軀幹', arm: '手臂', hand: '巨掌' };

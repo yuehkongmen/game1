@@ -659,7 +659,7 @@ export const SHIELD_WEAPON = {
 export const LOADOUTS = {
   scout: WEAPONS,
   captain: [SHIELD_WEAPON, ...WEAPONS.slice(1)],
-  mage: MAGE_WEAPONS, // 星見魔導士: 魔法彈 + 星隕光束 (flight lives in player.js)
+  mage: MAGE_WEAPONS, // 發福莉蓮: 發福魔彈 + 佐爾特拉胖 (flight lives in player.js)
 };
 
 export class WeaponSystem {
