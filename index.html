@@ -1,255 +1,134 @@
 <!doctype html>
 <html lang="zh-Hant">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-    <meta name="mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-capable" content="yes" />
-    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-    <meta name="theme-color" content="#0b1020" />
-    <link rel="manifest" href="./manifest.webmanifest" />
-    <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png" />
-    <link rel="icon" type="image/png" href="./icons/icon-192.png" />
-    <title>進擊吧！討伐針織大魔王 — 3D 物理立體機動動作遊戲</title>
-  </head>
-  <body>
-    <canvas id="game-canvas"></canvas>
-
-    <!-- High-Speed Anime Wind Lines & Damage Vignette -->
-    <div id="speed-lines"></div>
-    <div id="damage-vignette"></div>
-
-    <!-- 3D-to-2D Floating Popups & Nape Indicator -->
-    <div id="world-overlay">
-      <div id="nape-indicator" class="hidden">
-        <div class="nape-diamond"></div>
-        <span>後頸弱點</span>
-      </div>
-    </div>
-
-    <!-- In-Game HUD -->
-    <div id="hud" class="hidden">
-      <!-- Boss Health & Stagger Bar -->
-      <div id="boss-hud">
-        <div class="boss-avatar-wrap" id="boss-avatar-wrap">
-          <img src="./assets/boss_avatar.png" alt="大魔王" />
-        </div>
-        <div class="boss-bars">
-          <div class="boss-header">
-            <span class="boss-name">大魔王・針織巨人</span>
-            <span class="boss-phase" id="boss-phase-badge">PHASE 1</span>
-            <span class="boss-hp-text" id="boss-hp-text">9500 / 9500</span>
-          </div>
-          <div class="bar-track boss-hp-track">
-            <div class="bar-fill boss-hp-fill" id="boss-hp-fill"></div>
-          </div>
-          <div class="stagger-row">
-            <span class="stagger-label">失衡倒地值</span>
-            <div class="bar-track stagger-track">
-              <div class="bar-fill stagger-fill" id="boss-stagger-fill"></div>
-            </div>
-          </div>
-          <div class="boss-alert hidden" id="boss-alert">⚠️ 警告！</div>
-        </div>
-      </div>
-
-      <!-- Dynamic ODM Crosshair -->
-      <div id="crosshair">
-        <div class="ch-ring"></div>
-        <div class="ch-dot"></div>
-        <div class="ch-label" id="ch-label"></div>
-        <div class="ch-charge"></div>
-      </div>
-
-      <!-- Bottom Left: Scout HP, Gas & Speedometer -->
-      <div id="player-hud">
-        <div class="speed-card">
-          <div class="speed-val" id="speed-val">0</div>
-          <div class="speed-meta">
-            <span>KM/H</span>
-            <span id="speed-mult">雙刃 x1.0</span>
-          </div>
-        </div>
-        <div class="vital-bars">
-          <div class="vital-row">
-            <span>生命 HP</span>
-            <span id="player-hp-text">100</span>
-          </div>
-          <div class="bar-track hp-track">
-            <div class="bar-fill hp-fill" id="player-hp-fill"></div>
-          </div>
-          <div class="vital-row">
-            <span id="gas-label">立體機動瓦斯</span>
-            <span id="player-gas-text">100%</span>
-          </div>
-          <div class="bar-track gas-track">
-            <div class="bar-fill gas-fill" id="player-gas-fill"></div>
-          </div>
-          <div class="vital-row mana-row">
-            <span>魔力 MP</span>
-            <span id="player-mana-text">100</span>
-          </div>
-          <div class="bar-track mana-track" id="mana-track">
-            <div class="bar-fill mana-fill" id="player-mana-fill"></div>
-          </div>
-        </div>
-      </div>
-
-      <!-- Bottom Right: hotbar (4 weapons + 5 spells) -->
-      <div id="weapon-bar"></div>
-
-      <!-- Top Right Quick Tips -->
-      <div id="mini-help">
-        <div class="not-mage"><b>右鍵 / Q / E</b> 鉤索擺盪　<b>Shift</b> 拉近／瞬步・疾跑</div>
-        <div class="not-mage"><b>Space</b> 噴射・空中連按兩下＝瞬步　<b>左鍵</b> 攻擊・集氣施法</div>
-        <div class="not-mage"><b>1-4</b> 武器　<b>5-9</b> 法術　<b>Z/X</b> 法術階級　<b>F</b> 護盾</div>
-        <div class="not-mage"><b>Tab</b> 魔導書　<b>V</b> 視角　<b>R</b> 重置城市　<b>P</b> 暫停　<b>H</b> 隱藏</div>
-        <div class="mage-only"><b>左鍵</b> 魔法彈（按住連發）　<b>右鍵 / Q / E</b> 星隕光束</div>
-        <div class="mage-only"><b>Space</b> 起飛・上升　<b>WASD</b> 朝視線方向飛　<b>Shift</b> 加速</div>
-        <div class="mage-only"><b>V</b> 視角　<b>R</b> 重置城市　<b>P</b> 暫停　<b>H</b> 隱藏</div>
-      </div>
-
-      <!-- Toast Notifications -->
-      <div id="toast-area"></div>
-    </div>
-
-    <!-- Title / Start Overlay -->
-    <div id="start-screen" class="modal-backdrop">
-      <div class="title-card">
-        <div class="title-art">
-          <img src="./assets/boss_cutout.png" alt="大魔王立繪" />
-          <div class="art-badge">HEIGHT 32M</div>
-        </div>
-        <div class="title-body">
-          <div class="eyebrow">3D PHYSICS ENGINE · ATTACK ON BOSS</div>
-          <h1>進擊吧！討伐針織大魔王</h1>
-          <p class="subtitle">
-            化身 1.8 公尺調查兵團精銳，駕馭真實 3D 物理立體機動裝置在城鎮高塔與甦醒的草原間高速擺盪，
-            用四種武器與五道魔法削弱腳踝讓 32 公尺巨型大魔王跪地，直取<strong>後頸弱點</strong>！
-          </p>
-
-          <div class="controls-grid desk-only">
-            <div class="ctrl-item"><kbd>WASD</kbd> 移動 / 空中轉向</div>
-            <div class="ctrl-item"><kbd>右鍵</kbd> / <kbd>Q</kbd><kbd>E</kbd> 雙鉤索抓取</div>
-            <div class="ctrl-item"><kbd>Shift</kbd> 鉤住時捲線；沒鉤時點＝瞬步、按住＝疾跑</div>
-            <div class="ctrl-item"><kbd>Space</kbd> 跳躍 / 噴射，空中連按兩下＝瞬步</div>
-            <div class="ctrl-item"><kbd>左鍵</kbd> 斬擊・射擊；法術：點＝施法、按住＝集氣</div>
-            <div class="ctrl-item"><kbd>1-4</kbd> 武器 <kbd>5-9</kbd> 法術 / 滾輪切換</div>
-            <div class="ctrl-item"><kbd>Z</kbd><kbd>X</kbd> 法術階級　<kbd>F</kbd> 按住護盾</div>
-            <div class="ctrl-item"><kbd>Tab</kbd> 魔導書　<kbd>V</kbd> 視角　<kbd>R</kbd> 重置城市</div>
-            <div class="ctrl-item"><kbd>P</kbd> 暫停　<kbd>H</kbd> 隱藏說明　<kbd>C</kbd> 看正面</div>
-          </div>
-          <div class="controls-grid touch-only">
-            <div class="ctrl-item"><kbd>左半邊</kbd> 拖曳＝移動搖桿</div>
-            <div class="ctrl-item"><kbd>右半邊</kbd> 拖曳＝轉動視角</div>
-            <div class="ctrl-item"><kbd>左鉤</kbd><kbd>右鉤</kbd> 按住射出鉤索（會自動吸附準心附近）</div>
-            <div class="ctrl-item"><kbd>攻擊</kbd> 按住連續攻擊；法術按住集氣，可邊按邊拖曳瞄準</div>
-            <div class="ctrl-item"><kbd>跳/噴射</kbd> 按住空中噴射</div>
-            <div class="ctrl-item"><kbd>瞬步</kbd> 沒鉤時瞬間移動（空中可兩次），鉤住時捲線</div>
-            <div class="ctrl-item"><kbd>護盾</kbd> 按住擋傷害，消耗魔力・右上 Ⅰ 切換法術階級</div>
-            <div class="ctrl-item">點下方圖示切換武器與法術・📖 法術書・🎥 視角</div>
-            <div class="ctrl-item">建議橫放手機遊玩</div>
-          </div>
-          <div class="install-tip touch-only" id="install-tip">
-            📲 瀏覽器的網址列和按鈕會擠掉畫面：<b>iPhone</b> 用 Safari 按「分享 → 加入主畫面」，
-            <b>Android</b> 用 Chrome 選單「加到主畫面／安裝應用程式」，之後從主畫面圖示開啟就是全螢幕。
-          </div>
-
-          <div class="hero-row">
-            <label class="hero-opt">
-              <input type="radio" name="hero" value="scout" checked />
-              <span class="hero-icon">⚔️</span>
-              <span><b>調查兵團精銳</b><small>日輪雙刃・高速斬擊</small></span>
-            </label>
-            <label class="hero-opt">
-              <input type="radio" name="hero" value="mage" />
-              <span class="hero-icon">🌠</span>
-              <span><b>星見魔導士</b><small>魔法彈・飛行・星隕光束</small></span>
-            </label>
-            <!-- unlockable hero: name / portrait are filled in by main.js only once unlocked -->
-            <label class="hero-opt locked" id="hero-opt-captain" title="擊敗「魔王降臨」難度的大魔王即可解鎖">
-              <input type="radio" name="hero" value="captain" disabled />
-              <span class="hero-icon hero-mystery">？</span>
-              <span>
-                <b class="hero-name">？？？</b>
-                <small class="hero-desc"></small>
-                <small class="hero-lock">🔒 擊敗「魔王降臨」解鎖</small>
-              </span>
-            </label>
-          </div>
-
-          <div class="difficulty-row">
-            <label class="diff-opt">
-              <input type="radio" name="difficulty" value="normal" checked />
-              <span>標準討伐<small>HP 9,500</small></span>
-            </label>
-            <label class="diff-opt">
-              <input type="radio" name="difficulty" value="hard" />
-              <span>兵長地獄模式<small>HP 14,000</small></span>
-            </label>
-            <label class="diff-opt diff-nightmare">
-              <input type="radio" name="difficulty" value="nightmare" />
-              <span>魔王降臨<small>HP 18,000・攻擊連發</small></span>
-            </label>
-          </div>
-
-          <div class="map-row" id="map-row">
-            <span class="map-label">場景</span>
-            <button class="map-chip" data-map="meadow" type="button">🌾 草原小鎮</button>
-            <button class="map-chip" data-map="taipei" type="button">🏙️ 台北市</button>
-            <small class="map-note">故事模式固定在草原小鎮</small>
-          </div>
-          <div class="map-row" id="quality-row">
-            <span class="map-label">畫質</span>
-            <button class="map-chip" data-q="low" type="button">⚡ 流暢</button>
-            <button class="map-chip" data-q="high" type="button">✨ 標準</button>
-            <button class="map-chip" data-q="ultra" type="button">💎 極致</button>
-            <small class="map-note" id="quality-note"></small>
-          </div>
-          <div class="story-chapters" id="story-chapters"></div>
-          <div class="mode-row">
-            <button id="btn-story" class="btn-primary" disabled>載入巨人模型中…</button>
-            <button id="btn-start" class="btn-secondary" disabled>⚔️ 直接討伐</button>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Pause Overlay -->
-    <div id="pause-screen" class="modal-backdrop hidden">
-      <div class="end-card">
-        <h2>戰鬥暫停</h2>
-        <p>點擊下方按鈕繼續駕馭立體機動裝置</p>
-        <div class="end-actions">
-          <button id="btn-resume" class="btn-primary">繼續戰鬥</button>
-          <button id="btn-restart-pause" class="btn-secondary">重新開始</button>
-          <button id="btn-title-pause" class="btn-secondary">回到標題</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- Victory / Defeat Overlay -->
-    <div id="end-screen" class="modal-backdrop hidden">
-      <div class="end-card">
-        <div id="end-badge" class="end-badge">VICTORY</div>
-        <h2 id="end-title">大魔王討伐成功！</h2>
-        <p id="end-desc">後頸已被精準斬斷，針織巨人化作蒸氣消散！</p>
-        <div id="end-unlock" class="end-unlock hidden"></div>
-        <div class="stats-grid" id="end-stats"></div>
-        <div class="end-actions">
-          <button id="btn-restart" class="btn-primary">再戰一場</button>
-          <button id="btn-title" class="btn-secondary">回到標題</button>
-        </div>
-      </div>
-    </div>
-
-    <!-- phones held upright during a battle -->
-    <div id="rotate-hint">
-      <div class="rotate-icon">📱</div>
-      <div>請將手機橫放遊玩</div>
-      <small>橫向畫面才放得下搖桿與按鈕</small>
-    </div>
-
-    <script type="module" src="/src/main.js"></script>
-  </body>
-</html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#110e15">
+<title>進擊吧！討伐針織大魔王 ｜ 完整離線版</title>
+<style>
+html,body{margin:0;background:#110e15;color:#fff5eb}
+#launch{position:fixed;inset:0;isolation:isolate;display:grid;align-items:center;justify-items:center;overflow:auto;background:radial-gradient(ellipse at 82% 4%,#67302b88 0,transparent 61%),radial-gradient(ellipse at 2% 90%,#2f294488,transparent 58%),#110e15;z-index:2147483000;box-sizing:border-box;padding:24px;font:16px/1.75 "Segoe UI","Microsoft JhengHei",sans-serif;text-align:left;color:#fff5eb;touch-action:pan-y}
+#launch[hidden],#launch [hidden]{display:none!important}
+#launch::before{position:absolute;content:"";inset:0;z-index:-1;background:repeating-linear-gradient(108deg,transparent 0 14px,#ffffff05 15px 17px,transparent 18px 30px)}
+#launch section{width:min(100%,590px);box-sizing:border-box;background:linear-gradient(122deg,#2c1f21ee,#1b171ef2);border:1px solid #e9ba8e45;box-shadow:0 28px 80px #0005;border-radius:23px;padding:clamp(22px,5vw,44px)}
+#launch small{color:#f2c195;font-size:13px;font-weight:650;letter-spacing:.17em}
+#launch h1{font-size:clamp(22px,4vw,35px);margin:10px 0 20px;line-height:1.32;letter-spacing:.01em}
+#launch h2{font-weight:600;color:#f9d5a9;margin:18px 0 6px;font-size:19px}
+#launch p{color:#dad4cf;line-height:1.75;margin:0;text-wrap:pretty}
+#launch progress{display:block;appearance:none;width:100%;height:5px;border:0;border-radius:10px;background:#ffffff20;overflow:hidden}
+#launch progress::-webkit-progress-bar{background:#ffffff0b}
+#launch progress::-webkit-progress-value{border-radius:10px;background:linear-gradient(90deg,#ff7348,#ffd582)}
+#launch #code{color:#d5ac92;font:14px/1.55 Consolas,monospace;margin-top:14px;user-select:text}
+#launch button{border:1px solid #f8c99755;border-radius:10px;color:#f9dfc8;background:#3b2928;padding:12px 17px;font-size:15px;font-weight:bold;margin:19px 9px 0 0;cursor:pointer}
+#launch button:first-child{background:#ffd198;color:#341d0d}
+#launch button:hover{filter:brightness(1.15)}
+#launch{background:#031126 url("./game/moon.png") center 15% / cover;justify-items:start;padding:6vw}
+#launch::before{background:linear-gradient(90deg,#040d20dc,transparent 85%)}
+#launch section{border:none;background:#040e2280;box-shadow:none;border-radius:0;width:min(510px,100%);padding:20px}
+#launch h1{font-family:"Noto Serif CJK TC",PMingLiU,serif;color:#ffedce}#launch small{letter-spacing:.34em}#launch progress::-webkit-progress-value{background:#ffdea2}
+</style>
+</head>
+<body>
+<main id="launch" role="status" aria-live="polite">
+<section>
+<small>THE WOVEN TITAN</small>
+<h1>進擊吧！討伐針織大魔王</h1>
+<progress id="loadbar" max="100" value="0" aria-label="啟動進度"></progress>
+<h2 id="loadstatus">請用瀏覽器開啟遊戲</h2>
+<p id="loadnote">若一直停在這裡，這個視窗可能只支援檔案預覽，或無法執行 JavaScript。請先將 ZIP「全部解壓縮」，再用 Chrome 或 Edge 開啟解壓後的 PLAY.html。請讓 game 資料夾和 PLAY.html 放在一起。</p>
+<div id="code" hidden></div>
+<div id="recovery" hidden><button type="button" id="retrygame">重新載入</button><button type="button" id="lightgame">試用流暢模式</button></div>
+</section>
+</main>
+<script>
+(function(){
+ 'use strict';
+ var el=function(id){return document.getElementById(id)};
+ var fatal=false,ready=false,stage='BOOT',timer;
+ var fileHint='請在 Windows 對下載的 ZIP 按右鍵，選「全部解壓縮」，再到新資料夾開啟 PLAY.html。確認 game 資料夾仍和 PLAY.html 放在一起。';
+ var glHint='請改用支援 WebGL 2 的瀏覽器與電腦。可先在 Chrome 或 Edge 的「設定」搜尋「圖形加速」，確認可用後重新啟動瀏覽器。';
+ var box=el('launch');
+ function status(title,note,percent,code){
+   if(fatal) return;
+   stage=code;
+   el('loadstatus').textContent=title;
+   el('loadnote').textContent=note;
+   el('loadbar').value=percent;
+ }
+ function fail(code,title,note,light){
+   if(fatal)return;
+   fatal=true;
+   clearTimeout(timer);
+   box.hidden=false;
+   el('loadstatus').textContent=title;
+   el('loadnote').textContent=note;
+   el('loadbar').hidden=true;
+   el('code').textContent='啟動代碼　'+code;
+   el('code').hidden=false;
+   el('recovery').hidden=false;
+   el('lightgame').hidden=!light;
+ }
+ function readyNow(){
+   if(fatal||ready)return;
+   if(!el('btn-start')||el('btn-start').disabled||!el('btn-story')||el('btn-story').disabled)return;
+   if(getComputedStyle(el('hud')).display!=='none'||getComputedStyle(el('start-screen')).position!=='fixed'){
+      fail('STYLE','遊戲畫面沒有正確套用樣式',fileHint,false);return;
+   }
+   ready=true;
+   box.hidden=true;
+   clearTimeout(timer);
+ }
+ window.gameBoot={
+  prepare:function(){
+   status('正在建立 3D 場景','正在準備毛衣造型、場景與光影。',81,'WORLD');
+  },
+  start:readyNow,
+  error:function(){
+   fail('MODEL','模型或貼圖無法載入','請完整解壓縮後再試。若檔案齊全，可以選擇流暢模式降低顯示卡負擔。',true);
+  },
+  noGL:function(){fail('WEBGL2','瀏覽器無法啟用 3D 繪圖',glHint,false);}
+ };
+ el('retrygame').onclick=function(){location.reload()};
+ el('lightgame').onclick=function(){
+   var u=new URL(location.href);u.searchParams.set('quality','low');u.searchParams.set('msaa','0');u.searchParams.set('map','meadow');u.searchParams.delete('portrait');location.href=u.href;
+ };
+ window.addEventListener('error',function(e){
+   if(ready||fatal||!e.message)return;
+   if(/WebGL context|WebGLRenderer|WebGL 2/i.test(e.message))window.gameBoot.noGL();
+   else fail(stage+'-JS','遊戲程式未能啟動','請確認使用最新版 Chrome 或 Edge，且解壓後的遊戲檔案齊全。',true);
+ });
+ window.addEventListener('unhandledrejection',function(e){
+   if(!ready&&!fatal)fail(stage+'-LOAD','載入遊戲時發生錯誤',fileHint,true);
+ });
+ document.addEventListener('webglcontextlost',function(e){
+    if(e.target.id==='game-canvas')fail('GPU','3D 畫面已中斷','請關閉其他耗用顯示卡的程式，再以流暢模式啟動。',true);
+ },true);
+ function load(name,next){
+   if(fatal)return;
+   var node=document.createElement('script');
+   node.src='./game/'+name+'.js';
+   node.onload=function(){if(!fatal)next()};
+   node.onerror=function(){fail('FILE-'+name.toUpperCase(),'找不到遊戲檔案，或瀏覽器無法讀取',fileHint,false)};
+   document.body.appendChild(node);
+ }
+ status('正在讀取遊戲介面','請稍候。遊戲會直接從這個資料夾載入。',12,'FILES');
+ timer=setTimeout(function(){if(!ready&&!fatal)fail(stage+'-SLOW','啟動時間過長','請確認遊戲已完整解壓縮，也可以先用流暢模式啟動。',true)},90000);
+ load('interface',function(){
+   if(!document.getElementById('game-canvas')||getComputedStyle(document.getElementById('game-canvas')).display!=='block'||!document.getElementById('btn-start')){
+       fail('INTERFACE','遊戲介面不完整',fileHint,false);return;
+   }
+   if(!window.WebGL2RenderingContext){window.gameBoot.noGL();return;}
+   status('正在讀取角色和場景','遊戲會從本機載入模型，不需要連上網路。',37,'DATA');
+   load('models',function(){
+     if(!window.titanData||Object.keys(window.titanData).length!==4){fail('DATA','模型資料不完整',fileHint,false);return;}
+     status('正在啟動遊戲引擎','第一次開啟需要準備 3D 材質。',64,'ENGINE');
+     load('main',readyNow);
+   });
+ });
+})();
+</script>
+</body></html>
