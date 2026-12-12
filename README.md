@@ -2,7 +2,7 @@
 
 3D 物理動作與魔法空戰網頁遊戲（Three.js + cannon-es，支援電腦鍵鼠與手機／平板觸控）。
 
-> **隱私提醒**：本版包含個人參考照片（`game/reference.jpg`、`game/boss-preview.jpg`），請將 GitHub 儲存庫設為 **Private（私人）** 保留私人使用。
+**線上遊玩：https://yuehkongmen.github.io/game1/**
 
 ## 攻防版新增機制與操作
 
@@ -38,6 +38,4 @@ npm run build    # 輸出靜態網站至 dist/
 npm run preview  # http://127.0.0.1:4173
 ```
 
-## GitHub 部署
-
-推送到 `main` 分支後，`.github/workflows/deploy.yml` 會自動將 `index.html`、`game/` 與 `assets/` 發佈至 GitHub Pages（亦支援直接以 `main` 分支根目錄作為 Pages 來源）。素材與開源授權請見 `game/CREDITS.txt`。
+推送到 `main` 分支後，GitHub Actions 會自動發佈至 GitHub Pages（約 1 分鐘）。素材與開源授權說明請見 `game/CREDITS.txt`。
