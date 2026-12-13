@@ -8,9 +8,8 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#110e15">
-<title>小偉ㄉ法環</title>
+<title>小偉ㄉ髮環</title>
 <link rel="preload" href="./game/crown.webp" as="image">
-<link rel="preload" href="./game/wordmark.webp" as="image">
 <style>
 html,body{margin:0;background:#110e15;color:#fff5eb}
 #launch{position:fixed;inset:0;isolation:isolate;display:grid;align-items:center;justify-items:center;overflow:auto;background:radial-gradient(ellipse at 82% 4%,#67302b88 0,transparent 61%),radial-gradient(ellipse at 2% 90%,#2f294488,transparent 58%),#110e15;z-index:2147483000;box-sizing:border-box;padding:24px;font:16px/1.75 "Segoe UI","Microsoft JhengHei",sans-serif;text-align:left;color:#fff5eb;touch-action:pan-y}
@@ -38,7 +37,7 @@ html,body{margin:0;background:#110e15;color:#fff5eb}
 <main id="launch" role="status" aria-live="polite">
 <section>
 <small>THE FALLEN THREAD</small>
-<h1>小偉ㄉ法環</h1>
+<h1>小偉ㄉ髮環</h1>
 <progress id="loadbar" max="100" value="0" aria-label="啟動進度"></progress>
 <h2 id="loadstatus">正在啟動遊戲</h2>
 <p id="loadnote">正在準備遊戲介面與 3D 資源，請稍候（請確認瀏覽器已啟用 JavaScript 與 WebGL 2）。</p>
@@ -46,192 +45,6 @@ html,body{margin:0;background:#110e15;color:#fff5eb}
 <div id="recovery" hidden><button type="button" id="retrygame">重新載入</button><button type="button" id="lightgame">試用流暢模式</button></div>
 </section>
 </main>
-<style>
-#overture{position:fixed;inset:0;z-index:2147483590;isolation:isolate;display:grid;place-items:center;background:radial-gradient(ellipse at 50% 35%,#271d12,#08090b 64%,#020204);color:#ffebca;font-family:"Songti TC","Noto Serif CJK TC","PMingLiU",serif;-webkit-user-select:none;user-select:none;touch-action:none;-webkit-touch-callout:none;transition:opacity .38s;overflow:hidden}
-#overture[hidden],#overture [hidden]{display:none!important}
-#start-screen[inert] .ashes i{animation-play-state:paused}
-#overture.out{opacity:0}
-#overture video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;object-position:center;background:#030405;opacity:0;transition:opacity .32s;pointer-events:none}
-#overture.ready video{opacity:1}
-#overture .o-controls{position:absolute;inset:0 0 auto;display:flex;justify-content:space-between;align-items:center;box-sizing:border-box;padding:max(env(safe-area-inset-top),1.6vh) max(env(safe-area-inset-right),2vw) 22px max(env(safe-area-inset-left),2vw);background:linear-gradient(#0203078f,transparent);z-index:4;pointer-events:none}
-#overture button{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid transparent;min-height:44px;min-width:44px;padding:7px 12px;background:none;color:#fff1d5;font:500 clamp(13px,1.03vw,17px)/1.25 "PingFang TC","Microsoft JhengHei",sans-serif;letter-spacing:.12em;text-shadow:0 2px 6px #000,0 0 5px #000;cursor:pointer;touch-action:manipulation;pointer-events:auto;opacity:.86}
-#overture button:hover,#overture button:focus-visible{outline:none;border-color:#ffdf924f;background:#08070780;color:#ffde92;opacity:1}
-#overture button svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.4;filter:drop-shadow(0 1px 3px #000)}
-#o-sound[aria-pressed=false] .on,#o-sound[aria-pressed=true] .off{display:none}
-#overture .o-wait{display:grid;justify-items:center;align-content:center;gap:18px;max-width:85vw;text-align:center;z-index:3;padding:28px;color:#f6dca5;text-shadow:0 3px 13px black}
-#overture.ready:not(.blocked) .o-wait{display:none}
-#overture.blocked .o-wait{background:radial-gradient(ellipse,#08090ced,transparent 73%);width:100%;height:100%}
-#overture .o-wait strong{font-size:clamp(21px,3.2vw,42px);letter-spacing:.26em;margin-left:.26em;font-weight:500}
-#overture .o-wait small{font-size:clamp(10px,.91vw,14px);letter-spacing:.32em;color:#dac397}
-#overture #o-play{border-color:#d9ad59a8;padding:13px 27px;justify-self:center;opacity:1;background:#100f0bee;color:#ffe3a5}
-#overture .o-hair{position:relative;display:block;width:60px;height:60px;margin-bottom:6px;box-sizing:border-box;border-radius:50%;border:1px solid #a4825066;border-right-color:#fff2c2;animation:gold-turn 2.2s linear infinite}
-#overture .o-hair:before{content:"";position:absolute;inset:4px -1px 1px 4px;border-radius:50%;border:1px solid #e8b36382}
-#overture .o-hair:after{content:"";position:absolute;right:0;top:50%;width:4px;height:4px;border-radius:50%;background:#fff6cf;box-shadow:0 0 9px 2px #ffcc77}
-@keyframes gold-turn{to{transform:rotate(360deg)}}
-#o-line{position:absolute;z-index:3;bottom:max(2.8vh,env(safe-area-inset-bottom));width:min(220px,32vw);height:1px;background:#ffdaa329;pointer-events:none}
-#o-line i{display:block;width:100%;height:100%;transform-origin:left;transform:scaleX(0);background:#ffd992;box-shadow:0 0 6px #d2954e;transition:transform .2s linear}
-#o-sub{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
-@media(max-height:500px){#overture .o-controls{padding-top:env(safe-area-inset-top)}}
-@media(prefers-reduced-motion:reduce){#overture .o-hair{animation:none}#overture,#overture video{transition:none}}
-</style>
-<section hidden id="overture" role="dialog" aria-label="小偉ㄉ法環　序幕《最後的防線》" aria-modal="true">
-  <video id="o-film" muted playsinline webkit-playsinline preload="none" disablepictureinpicture aria-label="最後的防線，附繁體中文字幕"></video>
-  <div class="o-controls">
-    <button id="o-sound" type="button" aria-label="片頭音效" aria-pressed="false">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9H7L13 4V20L7 15H3Z"/><path class="on" d="M16 8Q20 12 16 16 M19 5Q26 12 19 19"/><path class="off" d="M17 9L22 15 M22 9L17 15"/></svg><span>開啟聲音</span>
-    </button>
-    <button id="o-skip" type="button">跳過<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5L11 12L4 19 M13 5L20 12L13 19"/></svg></button>
-  </div>
-  <div class="o-wait">
-    <i class="o-hair" aria-hidden="true"></i><small>THE FALLEN THREAD</small>
-    <strong>最後的防線</strong>
-    <button id="o-play" type="button" hidden>▶　播放序幕</button>
-    <span id="o-message" role="status" hidden>影片暫時無法播放，正在進入遊戲</span>
-  </div>
-  <div id="o-line" aria-hidden="true"><i></i></div><span id="o-sub" aria-live="polite"></span>
-</section>
-<script>
-/* Original opening film. Only one of the two compositions is fetched for each screening. */
-(()=>{
-  'use strict';
-  const $=id=>document.getElementById(id);
-  const stage=$('overture'),film=$('o-film'),skip=$('o-skip'),sound=$('o-sound'),
-    confirmPlay=$('o-play'),err=$('o-message'),speech=$('o-sub'),line=$('o-line').firstElementChild;
-  const params=new URLSearchParams(location.search);
-  const lines=[
-    [.68,3.94,'王城屹立三百年，未退半步。'],
-    [4.50,7.40,'小偉的髮際線，一夜退了三公分。'],
-    [7.86,10.78,'那根能織成法環的黃金聖髮……'],
-    [11.55,14.53,'就此，墜入無底深淵。'],
-    [15.23,17.61,'也就是二樓浴室的排水孔。'],
-    [19.33,22,'「那就……再拔一根。」']
-  ];
-  let live=false,menu,again,returnTo,seq=0,watch=0,fade=0,stamp=0,busy=false,failed=false;
-  function bind(){
-    menu=$('start-screen');
-    if(menu)menu.inert=!stage.hidden;
-    const slot=$('intro-replay');
-    if(slot&&!again){
-      slot.hidden=false;
-      again=slot.querySelector('button');
-      again.addEventListener('click',()=>play(true))
-    }
-  }
-  function reflectSound(){
-    sound.setAttribute('aria-pressed',String(!film.muted));
-    sound.querySelector('span').textContent=film.muted?'開啟聲音':'關閉聲音'
-  }
-  function finish(){
-    clearTimeout(fade);
-    stage.hidden=true;stage.classList.remove('out','blocked','ready');
-    if(menu)menu.inert=false;
-    if(film.hasAttribute('src')){film.removeAttribute('src');film.load()}
-    speech.textContent='';
-    if(returnTo===again&&again)again.focus({preventScroll:true})
-  }
-  function close(now=false){
-    if(!live&&!now)return;
-    ++seq;live=false;busy=false;clearInterval(watch);clearTimeout(fade);
-    film.pause();film.muted=true;reflectSound();
-    stage.classList.add('out');
-    if(now)finish();else fade=setTimeout(finish,390)
-  }
-  function fallback(){
-    if(!live||failed)return;
-    failed=true;clearInterval(watch);film.pause();
-    confirmPlay.hidden=true;err.hidden=false;
-    stage.classList.add('blocked');fade=setTimeout(()=>close(),900)
-  }
-  function beginPlayback(){
-    if(!live||failed||document.hidden||busy)return;
-    busy=true;const token=seq;
-    const reject=e=>{
-      if(!live||token!==seq||failed)return;
-      busy=false;
-      if(document.hidden)return;
-      if(e&&e.name==='NotSupportedError'){fallback();return}
-      confirmPlay.hidden=false;stage.classList.add('blocked')
-    };
-    try{
-      const r=film.play();
-      if(r&&r.then)r.then(()=>{if(token===seq)busy=false},reject);
-      else busy=false
-    }catch(e){reject(e)}
-  }
-  function play(replay=false){
-    if(live)return;
-    clearTimeout(fade);++seq;live=true;busy=false;failed=false;
-    returnTo=replay?again:document.activeElement;
-    if(menu)menu.inert=true;
-    stage.hidden=false;stage.classList.remove('out','ready','blocked');
-    confirmPlay.hidden=true;err.hidden=true;
-    line.style.transform='scaleX(0)';
-    film.muted=true;film.playsInline=true;reflectSound();
-    film.src=innerWidth<innerHeight?'./thread-mobile.mp4?v=4':'./thread-wide.mp4?v=4';
-    stamp=performance.now();
-    watch=setInterval(()=>{
-      // A poor connection must not keep a ready game behind an infinite spinner.
-      if(!live||document.hidden||!confirmPlay.hidden){stamp=performance.now();return}
-      if(performance.now()-stamp>10000)fallback()
-    },1000);
-    beginPlayback()
-  }
-  function toggleSound(){
-    if(!live||failed)return;
-    film.muted=!film.muted;reflectSound();
-    if(film.paused){busy=false;beginPlayback()}
-  }
-  film.addEventListener('playing',()=>{
-    if(!live||failed||document.hidden){film.pause();return}
-    busy=false;stamp=performance.now();
-    stage.classList.add('ready');stage.classList.remove('blocked');confirmPlay.hidden=true
-  });
-  let previous=-1;
-  film.addEventListener('timeupdate',()=>{
-    if(!live||failed)return;
-    const t=film.currentTime;
-    if(t!==previous){stamp=performance.now();previous=t}
-    line.style.transform='scaleX('+Math.min(1,t/(film.duration||22.5))+')';
-    const row=lines.find(([a,b])=>t>=a&&t<b);
-    const text=row?row[2]:'';
-    if(speech.textContent!==text)speech.textContent=text
-  });
-  film.addEventListener('error',()=>{if(live&&film.hasAttribute('src'))fallback()});
-  film.addEventListener('ended',()=>{if(live&&film.ended)close()});
-  film.addEventListener('volumechange',reflectSound);
-  document.addEventListener('visibilitychange',()=>{
-    if(!live||failed)return;
-    stamp=performance.now();
-    if(document.hidden){++seq;busy=false;film.pause()}
-    else if(confirmPlay.hidden)beginPlayback()
-  });
-  confirmPlay.addEventListener('click',()=>{stamp=performance.now();beginPlayback()});
-  sound.addEventListener('click',toggleSound);
-  skip.addEventListener('click',()=>close());
-  window.addEventListener('keydown',e=>{
-    if(stage.hidden)return;
-    e.stopImmediatePropagation();
-    if(e.code==='Tab'){
-      e.preventDefault();
-      const list=confirmPlay.hidden?[sound,skip]:[confirmPlay,sound,skip];
-      const n=list.indexOf(document.activeElement);
-      list[n<0?0:(n+(e.shiftKey?-1:1)+list.length)%list.length].focus({preventScroll:true});
-    }else if(['Escape','Space','Enter','NumpadEnter'].includes(e.code)){
-      e.preventDefault();
-      if(e.repeat||!live)return;
-      if(e.code==='Escape'||document.activeElement===skip)close();
-      else if(document.activeElement===sound)toggleSound();
-      else if(!confirmPlay.hidden)beginPlayback();
-      else close()
-    }
-  },true);
-  window.xwOpening={bind,close};
-  const automatic=!window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-  if(!params.has('portrait')&&params.get('intro')!=='0'&&(automatic||params.get('intro')==='1'))play();
-})();
-
-</script>
-
 <script>
 (function(){
  'use strict';
@@ -299,7 +112,7 @@ html,body{margin:0;background:#110e15;color:#fff5eb}
  function load(name,next){
    if(fatal)return;
    var node=document.createElement('script');
-   node.src='./game/'+name+'.js?v=oath-4';
+   node.src='./game/'+name+'.js?v=fate-5';
    node.onload=function(){if(!fatal)next()};
    node.onerror=function(){fail('FILE-'+name.toUpperCase(),'無法載入遊戲程式檔',netHint,false)};
    document.body.appendChild(node);
