@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --port 5173",
-    "build": "node -e \"const fs=require('fs');fs.rmSync('dist',{recursive:true,force:true});fs.mkdirSync('dist',{recursive:true});for(const p of ['index.html','.nojekyll','game','assets'])fs.cpSync(p,'dist/'+p,{recursive:true});\"",
+    "build": "node -e \"const fs=require('fs');fs.rmSync('dist',{recursive:true,force:true});fs.mkdirSync('dist',{recursive:true});for(const p of ['index.html','.nojekyll','thread-wide.mp4','thread-mobile.mp4','game','assets'])fs.cpSync(p,'dist/'+p,{recursive:true});\"",
     "preview": "vite preview --port 4173"
   },
   "devDependencies": {
