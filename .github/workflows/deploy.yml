@@ -23,7 +23,7 @@ jobs:
       - name: Stage static site files
         run: |
           mkdir -p dist
-          cp index.html .nojekyll dist/
+          cp index.html .nojekyll thread-wide.mp4 thread-mobile.mp4 dist/
           cp -r game assets dist/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
