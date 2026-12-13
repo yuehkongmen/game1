@@ -8,7 +8,9 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#110e15">
-<title>小偉ㄉ髮環</title>
+<title>小偉ㄉ法環</title>
+<link rel="preload" href="./game/crown.webp" as="image">
+<link rel="preload" href="./game/wordmark.webp" as="image">
 <style>
 html,body{margin:0;background:#110e15;color:#fff5eb}
 #launch{position:fixed;inset:0;isolation:isolate;display:grid;align-items:center;justify-items:center;overflow:auto;background:radial-gradient(ellipse at 82% 4%,#67302b88 0,transparent 61%),radial-gradient(ellipse at 2% 90%,#2f294488,transparent 58%),#110e15;z-index:2147483000;box-sizing:border-box;padding:24px;font:16px/1.75 "Segoe UI","Microsoft JhengHei",sans-serif;text-align:left;color:#fff5eb;touch-action:pan-y}
@@ -26,9 +28,9 @@ html,body{margin:0;background:#110e15;color:#fff5eb}
 #launch button{border:1px solid #f8c99755;border-radius:10px;color:#f9dfc8;background:#3b2928;padding:12px 17px;font-size:15px;font-weight:bold;margin:19px 9px 0 0;cursor:pointer}
 #launch button:first-child{background:#ffd198;color:#341d0d}
 #launch button:hover{filter:brightness(1.15)}
-#launch{background:#031126 url("./game/moon.png") center 15% / cover;justify-items:start;padding:6vw}
-#launch::before{background:linear-gradient(90deg,#040d20dc,transparent 85%)}
-#launch section{border:none;background:#040e2280;box-shadow:none;border-radius:0;width:min(510px,100%);padding:20px}
+#launch{background:#031126 url("./game/crown.webp") 73% 20% / cover;justify-items:start;padding:6vw}
+#launch::before{background:linear-gradient(90deg,#060807cb,transparent 76%)}
+#launch section{border:none;background:#070b0fc9;box-shadow:none;border-radius:0;width:min(510px,100%);padding:20px}
 #launch h1{font-family:"Noto Serif CJK TC",PMingLiU,serif;color:#ffedce}#launch small{letter-spacing:.34em}#launch progress::-webkit-progress-value{background:#ffdea2}
 </style>
 </head>
@@ -36,7 +38,7 @@ html,body{margin:0;background:#110e15;color:#fff5eb}
 <main id="launch" role="status" aria-live="polite">
 <section>
 <small>THE FALLEN THREAD</small>
-<h1>小偉ㄉ髮環</h1>
+<h1>小偉ㄉ法環</h1>
 <progress id="loadbar" max="100" value="0" aria-label="啟動進度"></progress>
 <h2 id="loadstatus">正在啟動遊戲</h2>
 <p id="loadnote">正在準備遊戲介面與 3D 資源，請稍候（請確認瀏覽器已啟用 JavaScript 與 WebGL 2）。</p>
@@ -72,7 +74,7 @@ html,body{margin:0;background:#110e15;color:#fff5eb}
 @media(max-height:500px){#overture .o-controls{padding-top:env(safe-area-inset-top)}}
 @media(prefers-reduced-motion:reduce){#overture .o-hair{animation:none}#overture,#overture video{transition:none}}
 </style>
-<section hidden id="overture" role="dialog" aria-label="小偉ㄉ髮環　序幕《最後的防線》" aria-modal="true">
+<section hidden id="overture" role="dialog" aria-label="小偉ㄉ法環　序幕《最後的防線》" aria-modal="true">
   <video id="o-film" muted playsinline webkit-playsinline preload="none" disablepictureinpicture aria-label="最後的防線，附繁體中文字幕"></video>
   <div class="o-controls">
     <button id="o-sound" type="button" aria-label="片頭音效" aria-pressed="false">
@@ -99,10 +101,10 @@ html,body{margin:0;background:#110e15;color:#fff5eb}
   const lines=[
     [.68,3.94,'王城屹立三百年，未退半步。'],
     [4.50,7.40,'小偉的髮際線，一夜退了三公分。'],
-    [7.86,10.78,'王國最後一根黃金聖髮……'],
+    [7.86,10.78,'那根能織成法環的黃金聖髮……'],
     [11.55,14.53,'就此，墜入無底深淵。'],
     [15.23,17.61,'也就是二樓浴室的排水孔。'],
-    [19.33,22,'起身吧，落髮者。']
+    [19.33,22,'「那就……再拔一根。」']
   ];
   let live=false,menu,again,returnTo,seq=0,watch=0,fade=0,stamp=0,busy=false,failed=false;
   function bind(){
@@ -165,7 +167,7 @@ html,body{margin:0;background:#110e15;color:#fff5eb}
     confirmPlay.hidden=true;err.hidden=true;
     line.style.transform='scaleX(0)';
     film.muted=true;film.playsInline=true;reflectSound();
-    film.src=innerWidth<innerHeight?'./thread-mobile.mp4?v=3':'./thread-wide.mp4?v=3';
+    film.src=innerWidth<innerHeight?'./thread-mobile.mp4?v=4':'./thread-wide.mp4?v=4';
     stamp=performance.now();
     watch=setInterval(()=>{
       // A poor connection must not keep a ready game behind an infinite spinner.
@@ -297,7 +299,7 @@ html,body{margin:0;background:#110e15;color:#fff5eb}
  function load(name,next){
    if(fatal)return;
    var node=document.createElement('script');
-   node.src='./game/'+name+'.js?v=thread-2';
+   node.src='./game/'+name+'.js?v=oath-4';
    node.onload=function(){if(!fatal)next()};
    node.onerror=function(){fail('FILE-'+name.toUpperCase(),'無法載入遊戲程式檔',netHint,false)};
    document.body.appendChild(node);
