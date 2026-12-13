@@ -8,7 +8,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="referrer" content="no-referrer">
 <meta name="theme-color" content="#110e15">
-<title>進擊吧！討伐針織大魔王 ｜ 巨人覺醒＋</title>
+<title>小偉ㄉ髮環</title>
 <style>
 html,body{margin:0;background:#110e15;color:#fff5eb}
 #launch{position:fixed;inset:0;isolation:isolate;display:grid;align-items:center;justify-items:center;overflow:auto;background:radial-gradient(ellipse at 82% 4%,#67302b88 0,transparent 61%),radial-gradient(ellipse at 2% 90%,#2f294488,transparent 58%),#110e15;z-index:2147483000;box-sizing:border-box;padding:24px;font:16px/1.75 "Segoe UI","Microsoft JhengHei",sans-serif;text-align:left;color:#fff5eb;touch-action:pan-y}
@@ -35,8 +35,8 @@ html,body{margin:0;background:#110e15;color:#fff5eb}
 <body>
 <main id="launch" role="status" aria-live="polite">
 <section>
-<small>THE WOVEN TITAN</small>
-<h1>進擊吧！討伐針織大魔王</h1>
+<small>THE FALLEN THREAD</small>
+<h1>小偉ㄉ髮環</h1>
 <progress id="loadbar" max="100" value="0" aria-label="啟動進度"></progress>
 <h2 id="loadstatus">正在啟動遊戲</h2>
 <p id="loadnote">正在準備遊戲介面與 3D 資源，請稍候（請確認瀏覽器已啟用 JavaScript 與 WebGL 2）。</p>
@@ -110,7 +110,7 @@ html,body{margin:0;background:#110e15;color:#fff5eb}
  function load(name,next){
    if(fatal)return;
    var node=document.createElement('script');
-   node.src='./game/'+name+'.js';
+   node.src='./game/'+name+'.js?v=hair-ring-1';
    node.onload=function(){if(!fatal)next()};
    node.onerror=function(){fail('FILE-'+name.toUpperCase(),'無法載入遊戲程式檔',netHint,false)};
    document.body.appendChild(node);
