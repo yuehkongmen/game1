@@ -31,11 +31,54 @@ html,body{margin:0;background:#110e15;color:#fff5eb}
 #launch::before{background:linear-gradient(90deg,#060807cb,transparent 76%)}
 #launch section{border:none;background:#070b0fc9;box-shadow:none;border-radius:0;width:min(510px,100%);padding:20px}
 #launch h1{font-family:"Noto Serif CJK TC",PMingLiU,serif;color:#ffedce}#launch small{letter-spacing:.34em}#launch progress::-webkit-progress-value{background:#ffdea2}
+/* Sound choice is part of the first paint, before WebGL or the model download. */
+#launch.ask{justify-items:center;padding:0;background-position:64% 19%;overflow:auto;touch-action:manipulation}
+#launch.ask:before{background:linear-gradient(90deg,#030707ce 0%,#04070890 34%,#08090b0d 75%),linear-gradient(0deg,#07070890,transparent 38%)}
+#launch #sound-choice{background:none;text-align:center;position:relative;width:min(47vw,730px);justify-self:start;margin-left:max(3.5vw,env(safe-area-inset-left));padding:22px 10px;color:#fff4d9;--g:#f0d493;font-family:"Noto Serif CJK TC","Songti TC","PMingLiU",serif;text-shadow:0 2px 7px #000}
+#sound-choice .oath{display:flex;align-items:center;justify-content:center;gap:1em;font:500 clamp(10px,1.04vw,17px) Georgia,serif;color:var(--g);letter-spacing:.34em;white-space:nowrap}
+#sound-choice .oath:before,#sound-choice .oath:after{content:"";height:1px;width:13%;background:linear-gradient(90deg,transparent,#dab176)}
+#sound-choice .oath:after{transform:scaleX(-1)}
+#launch #sound-choice h1{color:#ffe7ad;font:900 clamp(35px,6.5vw,105px)/1.34 "Noto Serif CJK TC","Songti TC","PMingLiU",serif;letter-spacing:.035em;margin:0 0 .05em;white-space:nowrap;filter:drop-shadow(0 3px 5px #000);background:linear-gradient(#b28d50,#fff0c0 44%,#cfa35f 75%,#ffeeae);background-clip:text;-webkit-background-clip:text;-webkit-text-fill-color:transparent;text-shadow:none}
+#sound-choice h1 span{font-size:.64em}
+#launch #sound-choice h2{margin:clamp(24px,6vh,72px) 0 .8em;font-size:clamp(20px,1.94vw,33px);letter-spacing:.14em;font-weight:600;color:#fff3d3}
+#launch .sound-pair{display:flex;margin:auto;max-width:485px;width:90%;justify-content:center;gap:clamp(8px,1vw,14px)}
+#launch .sound-pair button{display:flex;align-items:center;justify-content:center;gap:.54em;margin:0;flex:1;min-height:50px;padding:.9em .24em;border:1px solid #c5a670a3;border-radius:1px;background:linear-gradient(#13150e99,#0c100ef5);color:#fff1d2;font:600 clamp(15px,1.38vw,22px) "Noto Serif CJK TC","Songti TC",serif;letter-spacing:.1em;box-shadow:0 5px 18px #0006;touch-action:manipulation;white-space:nowrap;-webkit-tap-highlight-color:transparent}
+#launch .sound-pair button:first-child{border-color:#fbe5a2;background:linear-gradient(150deg,#c39954,#ffe8ac 48%,#cda367);color:#291d0b;box-shadow:inset 0 0 0 2px #a37d45,0 5px 25px #6a451e59}
+#sound-choice svg{width:1.2em;height:1.2em;fill:none;stroke:currentColor;stroke-width:1.65;stroke-linecap:round;stroke-linejoin:round}
+#launch button:focus-visible{outline:2px solid #fff2bf;outline-offset:4px}
+#launch #sound-choice p{margin:1.1em auto 0;text-align:center;letter-spacing:.08em;color:#e8dccc;font:400 clamp(12px,.97vw,16px)/1.6 "Microsoft JhengHei",sans-serif;text-shadow:0 1px 5px #000,0 2px 10px #000}
+#sound-choice button:active{transform:scale(.98)}
+@media(orientation:portrait){
+ #launch.ask{background-position:80% top;align-items:end}
+ #launch.ask:before{background:linear-gradient(0deg,#050909 0%,#040807f5 20%,#080909a6 42%,transparent 76%)}
+ #launch #sound-choice{justify-self:center;margin:0;width:min(96vw,610px);padding:0 6px max(9vh,calc(28px + env(safe-area-inset-bottom)))}
+ #launch #sound-choice h1{font-size:min(14vw,84px)}
+ #launch #sound-choice h2{margin-top:clamp(30px,5vh,65px)}
+ #launch .sound-pair{width:96%}
+}
+@media(max-height:450px) and (orientation:landscape){
+ #launch #sound-choice{width:50vw;margin-left:max(1.6vw,env(safe-area-inset-left));padding:12px 6px}
+ #launch #sound-choice h2{margin:6vh 0 3vh;font-size:18px}
+ #launch .sound-pair{width:98%}
+ #launch .sound-pair button{font-size:14px;min-height:44px;letter-spacing:.04em}
+ #launch #sound-choice p{font-size:11px;margin-top:9px}
+}
 </style>
 </head>
 <body>
-<main id="launch" role="status" aria-live="polite">
-<section>
+<main id="launch" class="ask">
+<section id="sound-choice" role="dialog" aria-modal="true" aria-labelledby="sound-question" aria-describedby="sound-hint">
+<h1>小偉<span>ㄉ</span>髮環</h1>
+<div class="oath" aria-hidden="true">THE RING OF FATE</div>
+<h2 id="sound-question">要開啟音樂嗎？</h2>
+<div class="sound-pair">
+<button type="button" id="enter-music"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l6-5v16l-6-5H3zM16 8q4 4 0 8M19 5q7 7 0 14"/></svg>開啟音樂</button>
+<button type="button" id="enter-quiet"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h4l6-5v16l-6-5H3zM17 10l5 5m-5 0 5-5"/></svg>靜音進入</button>
+</div>
+<p id="sound-hint">包含配樂、音效與日語配音，可隨時調整。</p>
+<noscript>請啟用 JavaScript 以開始遊戲。</noscript>
+</section>
+<section id="loading" hidden role="status" aria-live="polite">
 <small>THE FALLEN THREAD</small>
 <h1>小偉ㄉ髮環</h1>
 <progress id="loadbar" max="100" value="0" aria-label="啟動進度"></progress>
@@ -52,7 +95,47 @@ html,body{margin:0;background:#110e15;color:#fff5eb}
  var fatal=false,ready=false,stage='BOOT',timer;
  var netHint='請檢查網路連線後點擊「重新載入」，或按 Ctrl+F5 重新整理網頁再試一次。';
  var glHint='請改用支援 WebGL 2 的瀏覽器與裝置。可在 Chrome 或 Edge 的「設定」搜尋「圖形加速」，確認啟用後重新啟動瀏覽器。';
- var box=el('launch');
+ var box=el('launch'),prompt=el('sound-choice'),entered=false,begin;
+ var params=new URLSearchParams(location.search);
+ var autoIntro=!params.has('portrait')&&params.get('intro')!=='0'&&(params.get('intro')==='1'||!matchMedia('(prefers-reduced-motion: reduce)').matches);
+ function showStatus(){
+   prompt.hidden=true;el('loading').hidden=false;box.classList.remove('ask');
+ }
+ function enter(music){
+   if(entered||fatal)return;
+   entered=true;
+   showStatus();
+   window.gameBoot.muted=!music;
+   if(music){
+     // Keep the same context and media element after the engine loads, including on iOS.
+     try{
+       var AudioCtx=window.AudioContext||window.webkitAudioContext;
+       var ctx=window.gameBoot.audio=new AudioCtx();
+       ctx.resume().catch(function(){});
+       var bell=ctx.createOscillator(),vol=ctx.createGain(),now=ctx.currentTime;
+       bell.frequency.value=293.66;
+       vol.gain.setValueAtTime(0,now);
+       vol.gain.linearRampToValueAtTime(.038,now+.028);
+       vol.gain.exponentialRampToValueAtTime(.0001,now+1.8);
+       bell.connect(vol).connect(ctx.destination);bell.start();bell.stop(now+1.82);
+     }catch(e){}
+     if(autoIntro&&!ready){
+       var film=window.gameBoot.film=document.createElement('video');
+       film.playsInline=true;
+       film.src='./thread-'+(innerHeight>innerWidth?'mobile':'wide')+'.mp4?v=knit6';
+       try{var attempt=film.play();if(attempt)attempt.catch(function(){});film.pause()}catch(e){}
+     }
+   }
+   if(begin)begin();
+ }
+ el('enter-music').onclick=function(){enter(true)};
+ el('enter-quiet').onclick=function(){enter(false)};
+ prompt.addEventListener('keydown',function(e){
+   if(e.key==='Tab'||e.key==='ArrowRight'||e.key==='ArrowLeft'){
+     e.preventDefault();el(document.activeElement===el('enter-music')?'enter-quiet':'enter-music').focus();
+   }
+ });
+ el('enter-music').focus({preventScroll:true});
  function status(title,note,percent,code){
    if(fatal) return;
    stage=code;
@@ -63,7 +146,7 @@ html,body{margin:0;background:#110e15;color:#fff5eb}
  function fail(code,title,note,light){
    if(fatal)return;
    fatal=true;
-   if(window.xwOpening)window.xwOpening.close(true);
+   showStatus();
    clearTimeout(timer);
    box.hidden=false;
    el('loadstatus').textContent=title;
@@ -81,14 +164,19 @@ html,body{margin:0;background:#110e15;color:#fff5eb}
       fail('STYLE','遊戲畫面沒有正確套用樣式',netHint,false);return;
    }
    ready=true;
-   box.hidden=true;
    clearTimeout(timer);
+   if(entered)box.hidden=true;
  }
  window.gameBoot={
   prepare:function(){
    status('正在建立 3D 場景','正在準備毛衣造型、場景與光影。',81,'WORLD');
   },
   start:readyNow,
+  autoIntro:autoIntro,
+  onEntry:function(fn){
+    begin=function(){if(!fatal){box.hidden=true;begin=null;fn()}};
+    if(entered)begin();
+  },
   error:function(){
    fail('MODEL','模型或貼圖無法載入','請點擊「重新載入」再試一次；若裝置記憶體較吃緊，可改選「試用流暢模式」。',true);
   },
@@ -112,7 +200,7 @@ html,body{margin:0;background:#110e15;color:#fff5eb}
  function load(name,next){
    if(fatal)return;
    var node=document.createElement('script');
-   node.src='./game/'+name+'.js?v=garnet14';
+   node.src='./game/'+name+'.js?v=chime15';
    node.onload=function(){if(!fatal)next()};
    node.onerror=function(){fail('FILE-'+name.toUpperCase(),'無法載入遊戲程式檔',netHint,false)};
    document.body.appendChild(node);
@@ -195,7 +283,7 @@ html,body{margin:0;background:#110e15;color:#fff5eb}
  status('正在讀取遊戲介面','請稍候，正在載入介面與樣式。',12,'FILES');
  timer=setTimeout(function(){if(!ready&&!fatal)fail(stage+'-SLOW','啟動時間過長','請檢查網路連線後重新載入，也可以先用流暢模式啟動。',true)},90000);
  load('interface',function(){
-   if(window.xwOpening)window.xwOpening.bind();
+   el('start-screen').inert=true;
    if(!document.getElementById('game-canvas')||getComputedStyle(document.getElementById('game-canvas')).display!=='block'||!document.getElementById('btn-start')){
        fail('INTERFACE','遊戲介面不完整',netHint,false);return;
    }
