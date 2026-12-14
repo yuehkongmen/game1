@@ -112,7 +112,7 @@ html,body{margin:0;background:#110e15;color:#fff5eb}
  function load(name,next){
    if(fatal)return;
    var node=document.createElement('script');
-   node.src='./game/'+name+'.js?v=neon9';
+   node.src='./game/'+name+'.js?v=weave10';
    node.onload=function(){if(!fatal)next()};
    node.onerror=function(){fail('FILE-'+name.toUpperCase(),'無法載入遊戲程式檔',netHint,false)};
    document.body.appendChild(node);
