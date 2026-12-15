@@ -100,7 +100,7 @@ html,body{margin:0;background:#110e15;color:#fff5eb}
  var glHint='請改用支援 WebGL 2 的瀏覽器與裝置。可在 Chrome 或 Edge 的「設定」搜尋「圖形加速」，確認啟用後重新啟動瀏覽器。';
  var box=el('launch'),prompt=el('sound-choice'),entered=false,begin;
  var params=new URLSearchParams(location.search);
- var autoIntro=!params.has('portrait')&&params.get('intro')!=='0'&&(params.get('intro')==='1'||!matchMedia('(prefers-reduced-motion: reduce)').matches);
+ var autoIntro=!params.has('replay')&&!params.has('portrait')&&params.get('intro')!=='0'&&(params.get('intro')==='1'||!matchMedia('(prefers-reduced-motion: reduce)').matches);
  function showStatus(){
    prompt.hidden=true;el('loading').hidden=false;box.classList.remove('ask');
  }
@@ -203,7 +203,7 @@ html,body{margin:0;background:#110e15;color:#fff5eb}
  function load(name,next){
    if(fatal)return;
    var node=document.createElement('script');
-   node.src='./game/'+name+'.js?v=knot33';
+   node.src='./game/'+name+'.js?v=storm34';
    node.onload=function(){if(!fatal)next()};
    node.onerror=function(){fail('FILE-'+name.toUpperCase(),'無法載入遊戲程式檔',netHint,false)};
    document.body.appendChild(node);
