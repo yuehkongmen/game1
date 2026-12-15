@@ -6748,7 +6748,7 @@ const hero=Z.heroType==="mage"?"mage":"scout";
 const outfit=Z.mesh?.userData?.outfit==="neon"?"-neon":"";
 const name=rise?"rise-"+zone+"-"+(light?"small":"wide"):"gate-"+zone+"-"+hero+outfit;
 const film={
- src:"./game/"+name+".mp4?v="+(rise?"weaver26":"thread27"),
+ src:"./game/"+name+".mp4?v="+(rise?"weaver26":"court29"),
  title:rise?"第二股命線":"針織巨人",
  caption:rise?Object.assign(document.createElement("div"),{className:"rise-caption"}):null
 };
