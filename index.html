@@ -63,6 +63,9 @@ html,body{margin:0;background:#110e15;color:#fff5eb}
  #launch .sound-pair button{font-size:14px;min-height:44px;letter-spacing:.04em}
  #launch #sound-choice p{font-size:11px;margin-top:9px}
 }
+#prologue .rise-caption{position:absolute;bottom:max(12%,env(safe-area-inset-bottom));font:600 clamp(17px,2.15vw,38px)/1.5 "Noto Serif CJK TC","Microsoft JhengHei",serif;letter-spacing:.12em;color:#fff8e7;text-shadow:0 1px 4px #000,0 0 8px #000;pointer-events:none}
+@media(orientation:portrait){#prologue .rise-caption{bottom:26%}}
+@media(orientation:landscape) and (max-height:540px){#prologue .rise-caption{bottom:10%;font-size:15px}}
 </style>
 </head>
 <body>
@@ -200,7 +203,7 @@ html,body{margin:0;background:#110e15;color:#fff5eb}
  function load(name,next){
    if(fatal)return;
    var node=document.createElement('script');
-   node.src='./game/'+name+'.js?v=panorama25';
+   node.src='./game/'+name+'.js?v=weaver26';
    node.onload=function(){if(!fatal)next()};
    node.onerror=function(){fail('FILE-'+name.toUpperCase(),'無法載入遊戲程式檔',netHint,false)};
    document.body.appendChild(node);
