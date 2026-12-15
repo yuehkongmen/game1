@@ -6643,12 +6643,23 @@ class LanternHall extends ka {
   }
   stairs(-34,-19.6,0,16,30);stairs(36,-18.72,0,16,31);
   stairs(39,23.12,pi,13,26);stairs(-39,26.64,pi,13,22);
-  for(let i=0;i<52;i++){
-   const a=2*pi*i/52,r=34+15*rng(),x=r*Math.sin(a),z=r*Math.cos(a);
-   if(Math.abs(x)<14||i%3===0)continue;
+  function floorLamp(x,z){
    stamp(black,x,1.04,z,1.38,2.04,1.38);stamp(gilt,x,1.97,z,1.52,.19,1.52);
    stamp(paper,x,2.93,z,1.07,1.63,1.07);stamp(lacquer,x,3.84,z,1.61,.28,1.61);
    glint(x,2.89,z,7.3);
+  }
+  for(let i=0;i<52;i++){
+   const a=2*pi*i/52,r=34+15*rng(),x=r*Math.sin(a),z=r*Math.cos(a);
+   if(Math.abs(x)<14||i%3===0)continue;
+   // Leave the rear camera free when returning at either checkpoint. Clear the stairs too.
+   if(z>19&&Math.abs(x)<34)continue;
+   if(z>19&&Math.abs(Math.abs(x)-39)<4.5)continue;
+   if(z< -16&&Math.abs(x-(x>0?36:-34))<4.4)continue;
+   floorLamp(x,z);
+  }
+  for(const x of [-32,-16,16,32]){
+   const z=53;
+   floorLamp(x,z);
   }
   for(let i=0;i<(mobile?69:139);i++){
    const x=(rng()-.5)*104,z=(rng()-.5)*104,y=37+rng()*65;
