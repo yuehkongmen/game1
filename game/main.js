@@ -4496,14 +4496,24 @@ function battleVapour(dark){
 // A single camera-facing star shares the hidden hit proxy's projected center.
 // Split its radiance between the anchor and a faint glow at the surface.
 // Front views let the actual silhouette hide the bright core, including in flight.
-function makeKnotLight(boss){
+function makeKnotLight(boss,free=false){
   const ring=boss.napeRing, anchor=boss.napeMesh;
   const pulse={value:1}, impact={value:0};
   const star=new si(new Ee(2,2),new te({
     name:'KnotRadiance', transparent:true, blending:ue, depthWrite:false,
     depthTest:true, toneMapped:false,
-    uniforms:{pulse,impact,offset:{value:anchor.position.z-ring.position.z}},
-    vertexShader:`
+    uniforms:{pulse,impact,offset:{value:free?0:anchor.position.z-ring.position.z}},
+    vertexShader:free?`
+      varying vec2 point;
+      varying float front,fade,spill;
+      uniform float pulse,impact;
+      void main(){
+        front=0.;fade=1.;spill=0.;
+        point=position.xy*vec2(8.6,6.6);
+        vec3 source=modelViewMatrix[3].xyz;
+        source.xy+=point*length(modelViewMatrix[0].xyz)*(.92+.08*pulse+.18*impact);
+        gl_Position=projectionMatrix*vec4(source,1.);
+      }`:`
       uniform float offset, pulse, impact;
       varying vec2 point;
       varying float front, fade;
@@ -4554,7 +4564,7 @@ function makeKnotLight(boss){
         vec3 contribution=spill>.5?soft:light-soft;
         gl_FragColor=vec4(contribution*strength*edge*fade,1.);
       }`
-  }),2);
+  }),free?1:2);
   star.frustumCulled=false;
   star.renderOrder=5;
   star.raycast=()=>{};
@@ -7511,7 +7521,7 @@ function hallRise(boss,camera,complete){
  const smooth=(a,b)=>It.smoothstep(t,a,b),point=(x,y,z)=>new A(x,y,z);
  const fx=new Ht(),lamp=boss.vfx.flashLights[0],light=lamp.light;
  lamp.life=0;light.distance=44;scene.add(fx);
- const grip=strandGrip(boss),seal=weaveKnot(boss.vfx.glowTex);fx.add(seal.group);
+ const grip=strandGrip(boss),seal=freeStar();fx.add(seal.group);
  const flare=pulseSprite(fx,0xffc86d,boss.vfx.glowTex),glint=pulseSprite(fx,0xffefd4,boss.vfx.glowTex),blueWash=pulseSprite(fx,0x63dcff,boss.vfx.glowTex);
  const lightning=skyThreads(fx,309);let detonated=false;
  const gold=No(fx,new Jt(.035,.015,1,6),0xffd472);
@@ -7566,8 +7576,7 @@ function hallRise(boss,camera,complete){
   const tear=boss.napeRing.getWorldPosition(point(0,0,0)).add(point(0,0,-.44));
   const throb=Math.pow(Math.max(0,Math.cos((t-.26)*5.35)),4);
   seal.group.visible=t<2.15;
-  seal.group.position.copy(tear);seal.group.rotation.set(.04,Math.PI+.028*Math.sin(4*t),-.023);
-  seal.group.scale.setScalar(.87+.043*throb);seal.shine.material.opacity=.44+.43*throb;
+  seal.group.position.copy(tear);seal.draw(t,.192-.057*smooth(0,2.15),throb*.17);
   const plucked=smooth(15.34,16)*(1-smooth(17.28,17.94));
   const surge=smooth(17.47,19.8)*(1-smooth(20.78,21.92));
   const strike=smooth(25.31,25.57)*Math.exp(-Math.max(0,t-25.57)*3.67);
@@ -7655,43 +7664,134 @@ bar.style.transform="scaleX("+t/38+")";layer.style.opacity=String(1-smooth(37.45
 }
 
 
-// One three-dimensional braid travels from the boss's weak point to the floor.
-function weaveKnot(glow=gs("glow")){
- const group=new Ht(),pi=Math.PI,tau=2*pi,v=(...p)=>new A(...p);
- const cord=(color,emissive,metal=.26)=>new Ot({color,emissive,emissiveIntensity:.78,roughness:.32,metalness:metal});
- const ruby=cord(0xda154a,0x830420),orchid=cord(0xf580cc,0x8c1557),gold=cord(0xffcc75,0x8f4514,.56);
- function mesh(parent,geo,mat){const m=new H(geo,mat);parent.add(m);return m}
- function braid(parent,at,segments,radius,material,closed=true){
-  const pts=Array.from({length:segments+(closed?0:1)},(_,i)=>at(i/segments));
-  const curve=new Qe(pts,closed,'catmullrom',.46);
-  return mesh(parent,new fn(curve,segments,radius,7,closed),material);
- }
- // Alternate the over/under crossings of the two main strands.
- for(const side of [-1,1]){
-  const path=(u,edging=0)=>{
-   const a=tau*u,r=.558+side*.203*Math.cos(4*a)+edging;
-   return v(r*Math.cos(a),r*Math.sin(a),.095*side*Math.sin(4*a)+.013*Math.cos(8*a));
+// The colour pass and the flakes evaluate the same erosion front in world space.
+// The folded plumage, head, clothing and accessories all shed from their own surfaces.
+const ashField=`
+float coalNoise(vec3 p){
+ p=fract(p*.1031);
+ p+=dot(p,p.yzx+33.33);
+ return fract((p.x+p.y)*p.z);
+}
+float coalVein(vec3 p){
+ vec3 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+ vec2 k=vec2(0,1);
+ return mix(mix(mix(coalNoise(i),coalNoise(i+k.yxx),f.x),mix(coalNoise(i+k.xyx),coalNoise(i+k.yyx),f.x),f.y),
+ mix(mix(coalNoise(i+k.xxy),coalNoise(i+k.yxy),f.x),mix(coalNoise(i+k.xyy),coalNoise(i+k.yyy),f.x),f.y),f.z);
+}
+float shedAt(vec3 p){
+ vec3 r=p-vec3(0.,6.,-2.8);
+ float radius=length(r*vec3(.94,1.14,.75));
+ float field=coalVein(p*.68)*.81+coalVein(p*2.29)*.42+coalNoise(floor(p*10.))*.16;
+ return clamp(9.58-2.85*sqrt(radius/18.)+.84*(field-.7)+.063*sin(p.z*2.+p.y),5.86,9.32);
+}
+`;
+function dissolveRegent(boss,fx){
+ const root=boss.root,stamp={value:0},rand=Ds(7653),restore=[],variants=new Map();
+ const list=[],a=new A(),b=new A(),c=new A(),d=new A();
+ let area=0;
+ function variant(material){
+  if(variants.has(material))return variants.get(material);
+  const m=material.clone();
+  if(material.isShaderMaterial)m.uniforms=material.uniforms;
+  m.customProgramCacheKey=()=>"wind-ash-1:"+material.customProgramCacheKey();
+  m.onBeforeCompile=(s,renderer)=>{
+   material.onBeforeCompile(s,renderer);s.uniforms.ashTime=stamp;
+   const insert=(code,part)=>{const index=code.lastIndexOf('}');return code.slice(0,index)+part+'\n'+code.slice(index)};
+   s.vertexShader='varying vec3 ashWorld;\n'+insert(s.vertexShader,'\n ashWorld=(modelMatrix*vec4(position,1.)).xyz;');
+   s.fragmentShader='varying vec3 ashWorld; uniform float ashTime;\n'+ashField+insert(s.fragmentShader,`
+    float remaining=shedAt(ashWorld)-ashTime;
+    if(remaining<=0.)discard;
+    float charred=1.-smoothstep(.025,.245,remaining);
+    vec3 coal=mix(vec3(.016,.009,.018),vec3(.074,.046,.058),coalNoise(floor(ashWorld*5.)));
+    float glow=(1.-smoothstep(.012,.079,remaining))*(.14+.86*coalVein(ashWorld*3.));
+    gl_FragColor.rgb=mix(gl_FragColor.rgb,coal,charred)+glow*vec3(1.78,.54,.14)+glow*glow*vec3(1.4,.97,.48);
+   `);
   };
-  braid(group,u=>path(u),144,.067,side===1?ruby:orchid);
-  braid(group,u=>path(u,.05),144,.014,gold).position.z=.046;
+  variants.set(material,m);return m
  }
- for(let i=0;i<4;i++){
-  const petal=braid(group,u=>v(.125*Math.sin(tau*u),.24+.22*Math.cos(tau*u),.012+.052*Math.sin(2*tau*u)),40,.03,gold);
-  petal.rotation.z=i*pi/2+pi/4;
+ function triangle(entry,i){
+  const {pos,idx,matrix}=entry;
+  const v=i*3;
+  a.fromBufferAttribute(pos,idx?idx.getX(v):v).applyMatrix4(matrix);
+  b.fromBufferAttribute(pos,idx?idx.getX(v+1):v+1).applyMatrix4(matrix);
+  c.fromBufferAttribute(pos,idx?idx.getX(v+2):v+2).applyMatrix4(matrix)
  }
- const gem=mesh(group,new an(.207,1),cord(0xff356a,0xf41456,.35));gem.scale.z=.62;gem.position.z=.053;
- const pearl=mesh(group,new Re(.076,16,10),new Tt({color:0xfff0b3,toneMapped:false}));pearl.position.z=.161;
- const tails=[];
- for(const side of [-1,1]){
-  const tail=new Ht();group.add(tail);tail.position.set(.125*side,-.59,0);tails.push(tail);
-  for(let i=0;i<2;i++)braid(tail,u=>v(side*(.138*u+.02*Math.sin(u*19+i*pi)),-.43*u,.024*Math.cos(u*19+i*pi)),38,.024,i?gold:ruby,false);
-  const clasp=mesh(tail,new Jt(.056,.072,.135,12),gold);clasp.position.set(side*.14,-.47,0);
-  for(let j=-4;j<=4;j++)braid(tail,u=>v(side*(.14+u*.105+.04*u*u)+.035*j*u,-.53-u*(.48-.021*Math.abs(j)),.025*Math.sin(u*3+j)),12,.017,j%3?ruby:orchid,false);
+ root.traverseVisible(o=>{
+  if(!o.isMesh||!o.material?.visible||o.isInstancedMesh||o.isSkinnedMesh||!o.geometry?.attributes.position)return;
+  const g=o.geometry,pos=g.attributes.position,idx=g.index,num=Math.floor((idx?.count||pos.count)/3);
+  if(!num)return;
+  restore.push([o,o.material,o.castShadow]);o.material=variant(o.material);o.castShadow=false;
+  const entry={pos,idx,matrix:o.matrixWorld.clone(),num};
+  const n=Math.min(38,num);let weight=0;
+  for(let i=0;i<n;i++){
+   triangle(entry,Math.floor((i+.5)*num/n));
+   weight+=d.subVectors(b,a).cross(c.sub(a)).length()*.5
+  }
+  if(weight>0&&Number.isFinite(weight)){
+   area+=Math.min(370,weight*num/n);entry.limit=area;list.push(entry)
+  }
+ });
+ // One batch of tumbling cinders. A deterministic, area-weighted sample keeps the
+ // distribution independent of the number of triangles used for hair and eyes.
+ const count=um()?4400:9200,geo=new re(),origin=[],jitter=[],corner=[],indices=[];
+ for(let i=0,k=0;i<count&&list.length;i++){
+  const x=area*(i+rand())/count;
+  while(k+1<list.length&&x>list[k].limit)k++;
+  const e=list[k];triangle(e,Math.floor(rand()*e.num));
+  const f=Math.sqrt(rand()),u=rand(),p=a.multiplyScalar(1-f).addScaledVector(b,f*(1-u)).addScaledVector(c,f*u);
+  const s=rand(),h=rand(),l=rand(),w=rand();
+  for(let j=0;j<4;j++){origin.push(p.x,p.y,p.z);jitter.push(s,h,l,w);corner.push(j&1?1:-1,j>1?1:-1)}
+  const j=4*i;indices.push(j,j+1,j+2,j+2,j+1,j+3)
  }
- const shine=new qn(new Un({map:glow,color:0xff5485,transparent:true,depthWrite:false,opacity:.47,blending:ue}));
- group.add(shine);shine.position.z=.2;shine.scale.setScalar(.94);
- group.userData.idle=()=>{shine.material.opacity=.55+.105*Math.sin(performance.now()*.0036)};
- return {group,shine,tails};
+ geo.setAttribute("position",new ce(new Float32Array(origin),3));geo.setAttribute("drift",new ce(new Float32Array(jitter),4));
+ geo.setAttribute("corner",new ce(new Float32Array(corner),2));geo.setIndex(indices);
+ const mat=new te({uniforms:{ashTime:stamp},transparent:true,depthWrite:false,side:Nt,toneMapped:false,
+ vertexShader:ashField+`
+  attribute vec4 drift;attribute vec2 corner;
+  uniform float ashTime;
+  varying vec2 coord;varying float life,fire,seed,alpha;
+  void main(){
+   float age=ashTime-shedAt(position)+.026-.06*drift.z;
+   life=age/(1.02+1.48*drift.y);seed=drift.x;
+   if(life<=0.||life>=1.){gl_Position=vec4(2.,2.,2.,1.);return;}
+   float phase=drift.w*6.2832;
+   vec3 p=position;
+   float q=age*age;
+   p+=vec3((drift.x-.6)*3.5*age-1.8*q,(1.4+drift.y*3.7)*age+.87*q,(drift.z-.55)*4.45*age);
+   p+=vec3(sin(phase+age*3.),.42*cos(phase+age*5.),cos(phase+age*3.))*min(age,1.)*1.36;
+   fire=step(.56,drift.z);
+   vec4 view=modelViewMatrix*vec4(p,1.);
+   float spin=phase+age*(3.+5.*drift.y),s=sin(spin),c=cos(spin);
+   float size=(.063+.168*pow(seed,2.))*(1.-.65*life)*mix(1.,.74,fire);
+   vec2 facet=corner*vec2(.32+.52*abs(cos(phase+6.*age)),1.22);
+   view.xy+=size*mat2(c,-s,s,c)*facet;
+   coord=corner;alpha=(1.-smoothstep(.55,1.,life))*smoothstep(0.,.04,life)*smoothstep(1.,4.,-view.z);
+   gl_Position=projectionMatrix*view;
+  }`,
+ fragmentShader:`
+  varying vec2 coord;varying float life,fire,seed,alpha;
+  void main(){
+   float shape=1.-smoothstep(.55,1.,abs(coord.x+.21*coord.y)+abs(coord.y)*.37);
+   vec3 base=mix(vec3(.013,.009,.022),vec3(.31,.27,.33),seed*seed);
+   float hot=1.-smoothstep(.0,.17+fire*.75,life);
+   vec3 c=mix(base,vec3(1.28,.35,.062)+seed*vec3(.91,.51,.24),hot);
+   gl_FragColor=vec4(c,shape*alpha);
+  }`});
+ const flakes=new H(geo,mat);flakes.frustumCulled=false;flakes.renderOrder=3;fx.add(flakes);
+ return {draw(t){stamp.value=t;if(t>=9.34)root.visible=false},dispose(){
+  for(const [o,m,c] of restore){o.material=m;o.castShadow=c}
+  for(const m of variants.values())m.dispose()
+ }}
+}
+
+function freeStar(){
+ const group=new Ht(),state={napeRing:group,knotFlash:0};
+ const tick=makeKnotLight(state,true);
+ function draw(time,size,hit=0){
+  state.knotFlash=hit*.26;group.scale.setScalar(size);tick(time)
+ }
+ group.userData.idle=()=>tick(performance.now()*.001);
+ return {group,draw}
 }
 function releaseKnot(group){
  if(!group)return;
@@ -7705,22 +7805,16 @@ function knotFall(boss,camera,complete){
  const scene=boss.scene,root=boss.root,b=boss.bones,pi=Math.PI,calm=calmFlight.matches;
  const layer=document.getElementById("prologue"),caption=layer.querySelector(".arrival-wait"),bar=layer.querySelector(".time i");
  const skip=layer.querySelector("#skip-arrival"),sound=layer.querySelector("#arrival-sound");
- const v=(x=0,y=0,z=0)=>new A(x,y,z),fx=new Ht(),prop=weaveKnot(boss.vfx.glowTex),knot=prop.group;
+ const v=(x=0,y=0,z=0)=>new A(x,y,z),fx=new Ht(),prop=freeStar(),knot=prop.group;
  const light=boss.vfx.flashLights?.[0]?.light;
  const near=camera.near,oldFov=camera.fov,hero=Z.mesh;
- const finalPoint=v(.58,.19,-9.9);
- const sparks=new si(new an(1,0),new Tt({toneMapped:false}),um()?80:168),tmp=new je;
- const lines=Array.from({length:11},(_,i)=>No(fx,new Jt(.011,.018,1,5),i%3?0xff89c6:0xffdd99));
- const axis=v(0,1,0),rand=Ds(8383);
- const drift=Array.from({length:sparks.count},(_,i)=>{
-  sparks.setColorAt(i,new lt([0xffda80,0x7fffff,0xfa598a,0xffefdd][i%4]));
-  return {a:rand()*pi*2,r:rand()*5.3+1,start:rand(),size:.041+.093*rand()}
- });
- sparks.frustumCulled=false;fx.add(sparks);scene.add(fx,knot);
- const shadow=new H(new Ee(2.45,2.84),new Tt({map:boss.vfx.glowTex,color:0x180610,transparent:true,opacity:.87,depthWrite:false}));
- shadow.rotation.x=-pi/2;shadow.position.set(finalPoint.x,.047,finalPoint.z-.22);knot.userData.shade=shadow;scene.add(shadow);
- const farCamera=v(),here=v(),gaze=v();
- let t=0,done=false,landing=false,snap=false,ring=false,loose=false,anchor=null;
+ const finalPoint=v(.58,.69,-9.9);
+ const pool=new H(new Ee(4.26,4.26),new Tt({map:boss.vfx.glowTex,color:0xff377b,transparent:true,blending:ue,depthWrite:false,toneMapped:false,opacity:0}));
+ pool.rotation.x=-pi/2;pool.position.set(finalPoint.x,.069,finalPoint.z);knot.userData.shade=pool;
+ scene.add(fx,knot,pool);
+ const here=v(),gaze=v();
+ let ash=null;
+ let t=0,done=false,landing=false,snap=false,ring=false,loose=false;
  const end=12.35,step=(a,d)=>It.smoothstep(t,a,d);
  boss.flashTimer=0;boss.slowTimer=0;boss.napeRing.visible=false;boss.knitMat.uniforms.uEmissiveIntensity.value=0;
  boss.lensMat.opacity=.06;boss.glintSprite.visible=false;boss.phaseAura.material.opacity=0;
@@ -7731,9 +7825,8 @@ function knotFall(boss,camera,complete){
  const label=()=>{sound.textContent=ut.muted?"開啟聲音":"關閉聲音";sound.setAttribute("aria-pressed",String(!ut.muted))};
  const toggle=()=>{ut.setMuted(!ut.muted);if(ut.muted)_i();label()};
  function place(){
-  knot.visible=true;knot.position.copy(finalPoint);knot.rotation.set(-pi/2,pi+.32,0,'YXZ');knot.scale.setScalar(1);
-  prop.tails.forEach((q,i)=>q.rotation.set(.12,0,(i?1:-1)*.23));
-  prop.shine.material.opacity=.57;shadow.visible=true;shadow.material.opacity=.82;
+  knot.visible=true;knot.position.copy(finalPoint);prop.draw(t,.229);
+  pool.visible=true;pool.material.opacity=.55
  }
  function frame(eye,target,fov){
   const width=Math.max(1,1.22/Math.max(.38,camera.aspect));
@@ -7742,7 +7835,7 @@ function knotFall(boss,camera,complete){
  }
  function stop(){
   if(done)return;
-  done=true;_i();ut.stopBird();releaseKnot(fx);place();root.visible=false;hero.visible=false;boss.token=knot;
+  done=true;_i();ut.stopBird();ash?.dispose();releaseKnot(fx);place();root.visible=false;hero.visible=false;boss.token=knot;
   if(light)light.intensity=0;
   skip.onclick=sound.onclick=null;caption.textContent="";caption.classList.remove("relic");caption.style.opacity="";
   bar.style.transform="";layer.className="";layer.hidden=true;layer.style.opacity="";
@@ -7753,9 +7846,8 @@ function knotFall(boss,camera,complete){
   if(done||document.hidden)return;
   t+=Math.min(.25,Math.max(0,dt));
   if(t>=end){stop();return}
-  const weak=step(.24,2.54),drop=step(2.38,3.84),slump=step(3.68,5.68),fold=step(2.95,5.42);
-  const blow=Math.exp(-Math.abs(t-3.84)*6.7),pluck=step(5.36,6.97);
-  const burst=Math.exp(-Math.abs(t-6.97)*8),fall=It.clamp((t-6.97)/1.63,0,1),bounce=It.clamp((t-8.6)/.44,0,1);
+  const weak=step(.24,2.54),drop=step(2.38,3.84),slump=step(3.68,5.14),fold=step(2.95,5.14);
+  const blow=Math.exp(-Math.abs(t-3.84)*6.7);
   // The boss loses balance, hits the floor on both knees, then folds over.
   boss._resetBoneRotations();
   root.position.y=1.58*(1-step(0,1.4));
@@ -7772,7 +7864,7 @@ function knotFall(boss,camera,complete){
   b.spine.rotation.x=.13*drop+.34*slump;
   b.head.rotation.set(-.16+.51*weak+.17*slump,.17*Math.sin(1.47*t)*(1-drop),-.13*weak);
   boss.headMesh.material.uniforms.uBlink.value=step(1.49,2.11);
-  boss.spread(t,1-step(3.86,5.48),.52*fold,1-step(4,5.6));
+  boss.spread(Math.min(t,5.14),1-.33*fold,.26*fold,1);
   root.updateMatrixWorld(true);
   hero.visible=t>=2.48&&t<5.22;
   if(hero.visible&&Z.actor?.pose)Z.actor.pose(dt,t,{grounded:true,speed:0,forward:0,sideways:0,pitch:.34,phase:0,cast:0});
@@ -7781,53 +7873,47 @@ function knotFall(boss,camera,complete){
    landing=true;ut.birdCue("impact");boss.vfx.spawnShockwave(v(0,.17,3),0xffbd77,21);
    for(const x of [-1.2,1.2]){boss.vfx.spawnHitBurst(v(x,.32,3.2),0xffcd81,12,false);boss.vfx.spawnSteam(v(x,.58,3.3),2.4)}
   }
-  if(!loose&&t>=5.32){loose=true;ut.birdCue("wind")}
-  if(!snap&&t>=6.97){snap=true;ut.birdCue("pluck");anchor=back.clone().add(v(0,.76,-2.7));boss.vfx.spawnHitBurst(anchor,0xff697a,14,false)}
-  const target=anchor||back.clone().add(v(0,.76*pluck,-.36-2.34*pluck));
-  knot.visible=t>5.05;knot.position.lerpVectors(target,finalPoint,fall);
-  knot.position.y=target.y+(finalPoint.y-target.y)*fall*fall+1.83*fall*(1-fall)+.74*bounce*(1-bounce);
-  knot.rotation.set(-pi*.5*It.smoothstep(fall,.08,.98),pi+.32*fall+.23*Math.sin(t*3)*(1-fall),.48*Math.sin(pi*fall),'YXZ');
-  prop.tails.forEach((q,i)=>q.rotation.set(.12*fall,0,(i?1:-1)*(.23*fall+.16*Math.sin(4*t+i)*(1-fall))));
-  knot.scale.setScalar(.8+.2*pluck+.15*burst);prop.shine.material.opacity=.53+.17*Math.sin(t*5)+burst*.23;
-  shadow.visible=t>7.45;shadow.material.opacity=.82*fall*fall;
-  if(light){light.color.setHex(t<5?0x77dcff:0xff598a);light.position.copy(t<5?head:knot.position).add(v(.5,.69,t<5?4:-.45));light.distance=14;light.intensity=t<5?14+blow*36:1.8+9*burst+3*(1-fall)}
-  for(let j=0;j<lines.length;j++){
-   const ob=lines[j],a=j*2.4,slack=step(6.9+j*.013,7.12+j*.013);
-   ob.visible=t>5.09&&slack<1;
-   if(!ob.visible)continue;
-   const from=back.clone().add(v(1.7*Math.sin(a),1.52*Math.cos(a),1.33)),to=knot.position.clone().add(v(.47*Math.sin(a),.47*Math.cos(a),0)).lerp(from,slack);
-   ob.position.lerpVectors(from,to,.5);ob.scale.y=to.distanceTo(from);ob.quaternion.setFromUnitVectors(axis,to.sub(from).normalize())
+    if(!loose&&t>=5.32){loose=true;ut.birdCue("wind")}
+  if(!snap&&t>=8.53){snap=true;ut.birdCue("pluck")}
+  if(!ash&&t>=5.16)ash=dissolveRegent(boss,fx);
+  ash?.draw(t);
+  const retreat=t<5.98?0:1,approach=step(8.28,10.64);
+  const fall=step(8.73,10.68),land=step(10.5,10.86)*(1-step(10.86,11.44));
+  const burst=step(8.23,8.7)*(1-step(8.72,9.74));
+  const from=back.clone().add(v(0,.12,-1.32));
+  knot.visible=t>=5.1;
+  knot.position.lerpVectors(from,finalPoint,fall);
+  knot.position.y+=1.16*fall*(1-fall)+.07*land;
+  knot.position.x+=.32*Math.sin(fall*Math.PI);
+  const scale=.237+.50*retreat-.508*approach;
+  prop.draw(t,scale,.3*burst+.16*land);
+  pool.visible=t>9.44;pool.material.opacity=step(9.44,10.77)*(.57+.15*land+.044*Math.sin(3.8*t));
+  if(light){
+   light.color.setHex(t<5?0x77dcff:0xff598a);
+   light.position.copy(t<5?head:knot.position).add(v(.15,.46,t<5?4:-.31));
+   light.distance=15;light.intensity=t<5?14+blow*36:2.3+10*burst+4.1*(1-fall);
   }
-  if(t>8.6&&!ring){ring=true;ut.playSparkle(.82);boss.vfx.spawnShockwave(finalPoint,0xffac6a,2.53)}
-  if(t>=8.6)root.visible=false;
-  const tiny=t>=6.85;
-  for(let j=0;j<drift.length;j++){
-   const d=drift[j],age=tiny?(t-6.85)-d.start*2.63:t-2.48-d.start*2.26;
-   const speed=tiny?.67:1.22,radius=d.r*(tiny?.24:2.6),theta=d.a+age*.68;
-   const scale=d.size*Math.max(0,Math.sin(pi*It.clamp(age/(tiny?3:4.1),0,1)))*(tiny?.51:1);
-   if(tiny)tmp.position.set(.58+Math.sin(theta)*radius,.32+d.r*.42+age*speed,-9.9+Math.cos(theta)*radius);
-   else tmp.position.set(Math.sin(theta)*radius,Math.max(.08,17+1.4*d.r-1.86*age*age),Math.cos(theta)*radius*.7);
-   tmp.rotation.set(d.a+t,j+t*1.4,theta);tmp.scale.set(scale,(tiny?2.6:6.6)*scale,scale*.62);tmp.updateMatrix();sparks.setMatrixAt(j,tmp.matrix)
-  }
-  sparks.instanceMatrix.needsUpdate=true;
+  if(t>=10.65&&!ring){ring=true;ut.playSparkle(.82);boss.vfx.spawnShockwave(v(finalPoint.x,.08,finalPoint.z),0xff92ae,2.23)}
   if(t<2.48){
    const u=step(0,2.48);
    frame(here.copy(head).add(v(4.5-5.6*u,.9-1.36*u,10.95-2*u)),gaze.copy(head).add(v(0,.86,1)),43);
   }else if(t<5.22){
    const u=step(2.48,5.22),shake=calm?0:.38*blow;
    frame(here.set(-15+8*u,3.8+1.45*u+shake*Math.sin(58*t),32-6*u),gaze.set(0,13.4-2.65*drop+shake*Math.cos(44*t),3.1),63);
-  }else if(t<8.6){
-   const u=step(5.22,7.25);
-   farCamera.set(4.2-2.83*u,.41+1.86*fall,-7.5+3.7*u+.98*fall);
-   frame(here.copy(knot.position).add(farCamera),gaze.copy(knot.position).add(v(0,-.12,0)),41);
   }else{
-   const u=step(8.6,12.35);
-   frame(here.copy(finalPoint).add(v(1.38-u,2.65+1.35*u,-3.41+2.5*u)),gaze.copy(finalPoint).add(v(0,.02,-.57)),44-3.1*u)
+   const pull=retreat*(1-approach),track=step(6.21,9.47),settle=step(10.68,end);
+   const offset=v(2.14-1.22*track,1.44,-5.53).lerp(v(.51,2.61,-3.9),approach);
+   offset.x+=pull*(25.67-8.31*track)-.57*settle;
+   offset.z-=(10.16+9.78*track)*pull-.56*settle;
+   offset.y+=(-3.2+7.91*track)*pull+.64*settle;
+   const target=knot.position;
+   frame(here.copy(target).add(offset),gaze.copy(target).add(v(0,3.96*pull-.13*approach,5.9*pull)),42+7*pull)
   }
-  const title=t>=9.47;
+  const title=t>=10.83;
   caption.classList.toggle("relic",title);
   caption.textContent=title?"魔王的命結遺落了":t<5.25?is.win[0].t:"";
-  caption.style.opacity=String(title?step(9.47,10.17):1-step(4.8,5.25));bar.style.transform="scaleX("+t/end+")";
+  caption.style.opacity=String(title?step(10.83,11.42):1-step(4.8,5.25));bar.style.transform="scaleX("+t/end+")";
+
  }
  layer.hidden=false;layer.className="real lost-knot";layer.setAttribute('aria-label','魔王戰敗・遺落的命結');
  skip.onclick=stop;sound.onclick=toggle;skip.focus?.({preventScroll:true});label();Qo(is.win[0].t);draw(0);
