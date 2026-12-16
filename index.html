@@ -66,6 +66,10 @@ html,body{margin:0;background:#110e15;color:#fff5eb}
 #prologue .rise-caption{position:absolute;bottom:max(12%,env(safe-area-inset-bottom));font:600 clamp(17px,2.15vw,38px)/1.5 "Noto Serif CJK TC","Microsoft JhengHei",serif;letter-spacing:.12em;color:#fff8e7;text-shadow:0 1px 4px #000,0 0 8px #000;pointer-events:none}
 @media(orientation:portrait){#prologue .rise-caption{bottom:26%}}
 @media(orientation:landscape) and (max-height:540px){#prologue .rise-caption{bottom:10%;font-size:15px}}
+#hud #duelkeys #counter-key.return-ready,#hud #counter-key.return-ready{color:#dcfbff!important;background:linear-gradient(155deg,#0e4455e6,#122630e6)!important;border:1px solid #97d9e5!important;box-shadow:0 0 13px #76d8f454,inset 0 0 10px #54abbf4a;text-shadow:0 0 7px #89dcf8}
+#hud #boss-alert.lure-guide{color:#ffe7b7!important;background:linear-gradient(90deg,transparent,#191206d9 16% 84%,transparent)!important}
+#hud #boss-alert.lure-bound{color:#e5fcff!important;background:linear-gradient(90deg,transparent,#092f49f2 16% 84%,transparent)!important}
+#end-desc .weave-recap{display:block;color:#efce91;font-size:13px;margin-top:8px;letter-spacing:.09em}
 </style>
 </head>
 <body>
@@ -203,7 +207,7 @@ html,body{margin:0;background:#110e15;color:#fff5eb}
  function load(name,next){
    if(fatal)return;
    var node=document.createElement('script');
-   node.src='./game/'+name+'.js?v=arc37';
+   node.src='./game/'+name+'.js?v=weave38';
    node.onload=function(){if(!fatal)next()};
    node.onerror=function(){fail('FILE-'+name.toUpperCase(),'無法載入遊戲程式檔',netHint,false)};
    document.body.appendChild(node);
