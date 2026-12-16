@@ -78,7 +78,7 @@ html,body{margin:0;background:#110e15;color:#fff5eb}
 @media(max-height:480px){#contest{top:75%;padding:7px 12px;font-size:14px}#contest span{margin:3px 0 6px}}
 
 #start-screen #difficulty-select{--accent:#efcb88;--wash:#a9762a47;--small:clamp(14px,min(1.12vw,2.1vh),21px);margin:clamp(12px,3.4vh,44px) 0 clamp(12px,2.6vh,36px)}
-#start-screen #difficulty-select[data-level=elden]{--accent:#ffb08a;--wash:#a939214f}
+#start-screen #difficulty-select[data-level=hard]{--accent:#ffb08a;--wash:#a939214f}
 #start-screen .trial-label{display:flex;align-items:center;gap:.9em;color:#e5cea1;font:600 var(--small)/1.4 var(--serif);letter-spacing:.17em}
 #start-screen .trial-rule{height:1px;flex:1;background:linear-gradient(90deg,#eed8aa82,#eed8aa26)}
 #start-screen .trial-label strong{font:500 1.34em/1.3 Georgia,serif;letter-spacing:.04em;color:var(--accent);font-variant-numeric:tabular-nums}
@@ -251,7 +251,7 @@ body.touch #hud #trial-mark{font-size:10px}
  function load(name,next){
    if(fatal)return;
    var node=document.createElement('script');
-   node.src='./game/'+name+'.js?v=trial40';
+   node.src='./game/'+name+'.js?v=duel41';
    node.onload=function(){if(!fatal)next()};
    node.onerror=function(){fail('FILE-'+name.toUpperCase(),'無法載入遊戲程式檔',netHint,false)};
    document.body.appendChild(node);
