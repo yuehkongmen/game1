@@ -13625,7 +13625,7 @@ function hallRise(boss,camera,complete){
  const particles=new si(new an(.16,0),new Tt({color:0x91e5fc,toneMapped:false}),um()?192:396),tmp=new je;
  fx.add(particles);
  // One clock drives both the live performance and the original score.
- const feature=xi.isCity&&!boss.bird&&new URLSearchParams(location.search).get("rise")!=="classic";
+ const feature=(xi.isCity||xi.isHall)&&!boss.bird&&new URLSearchParams(location.search).get("rise")!=="classic";
  const director=feature?prepareFeathers():null;
  const score=sceneSound(sound,()=>t,()=>awakeningBuffer,loadAwakening),toggle=score.toggle;
  function stop(){
@@ -14246,6 +14246,395 @@ function weather52(fx){
  return(t,root,c,l,b,h,a)=>{time.value=t;center.value.copy(root.position);flash.value=l+.69*b+h};
 }
 
+// Loose washi, drifting cinders and a fleck of gilt catching the light.
+// The launch and the slam send separate gusts through the same room.
+function hallAir56(fx){
+ const coords=[],props=[],indices=[],rand=Ds(1943851);
+ for(let k=0;k<(um()?1300:2660);k++){
+   let u=rand(),v=rand(),w=rand(),m=rand(),n=k<(um()?1090:2290)?1:9,off=coords.length/3;
+   for(let j=0;j<=n;j++){
+     for(let side of [-1,1]){coords.push(side,j/n,n);props.push(u,v,w,m)}
+     let a=off+2*j;if(j>0)indices.push(a-2,a-1,a,a,a-1,a+1);
+   }
+ }
+ const geo=new re();geo.setIndex(indices);geo.setAttribute('position',new ce(new Float32Array(coords),3));geo.setAttribute('seed52',new ce(new Float32Array(props),4));
+ const time={value:0},center={value:new A()},flash={value:0};
+ const mat=new te({uniforms:{time,center,flash},side:Nt,transparent:true,depthWrite:false,blending:ue,
+ vertexShader:`
+  attribute vec4 seed52;
+  uniform float time,flash;
+  uniform vec3 center;
+  varying vec2 uv52;
+  varying vec4 tint;
+  void main(){
+   float x=position.x,f=position.y;
+   float a=seed52.x,b=seed52.y,c=seed52.z,d=seed52.w;
+   uv52=position.xy;
+   vec3 view;
+   if(position.z<2.){
+    vec3 cell=vec3(61.,58.,61.);
+    float paper=step(.81,d);
+    float base=6.283*b,clock=time*(.77+a);
+    float fall=mix(1.13+1.04*b,-2.76-.84*c,paper);
+    vec3 q=cell*seed52.xyz+vec3(.41*time+1.21*sin(clock+base),time*fall,.3*time+.68*sin(1.55*clock+base));
+    q=mod(q-cameraPosition+.5*cell,cell)-.5*cell+cameraPosition;
+    float r=length(q.xz-vec2(0.,-7.));
+    float vtime=time<27.?time-21.39:time-32.85;
+    float t=vtime-.021*r;
+    float hit=smoothstep(-.019,.46,t)*(1.-smoothstep(.49,1.98,t));
+    vec2 away=(q.xz-vec2(0.,-7.))/max(.2,r);
+    q.xz+=away*hit*(5.+3.*b);
+    q.y+=hit*(.91+4.24*a);
+    float angle=base+time*(3.+a*2.)+5.74*hit;
+    vec3 tangent=normalize(vec3(sin(angle),.16+cos(.76*angle),sin(1.27*angle)));
+    vec3 span=normalize(cross(tangent,vec3(.11,1.,.14)));
+    float scale=.14+.36*a;
+    q+=paper*scale*((f-.5)*tangent+.246*x*span+vec3(0.,.19*x*x,0.));
+    view=(viewMatrix*vec4(q,1.)).xyz;
+    view.xy+=(1.-paper)*vec2(x,1.95*f-.975)*(.019+.056*pow(a,3.));
+    float alpha=smoothstep(2.,9.,-view.z)*(1.-smoothstep(17.,29.,length(view)))*smoothstep(.04,.36,q.y);
+    float flicker=.46+.36*sin(base+time*5.)+.17*cos(time*11.+c);
+    vec3 amber=mix(vec3(1.52,.36,.056),vec3(1.96,1.23,.46),b);
+    vec3 leaf=mix(vec3(.61,.084,.049),vec3(1.05,.56,.19),step(.51,b));
+    tint=vec4(mix(amber,leaf,paper)*(.83+.44*flash),alpha*(.62+.24*hit)*mix(flicker,abs(span.x)*.73+.18,paper));
+   }else{
+    float t=max(0.,time-29.64);
+    float spread=1.-exp(-3.9*t);
+    float r=(3.+b*b*29.)*spread,a0=a*36.+1.3*log(1.+t*3.)*(1.-.46*b);
+    vec3 q=vec3(r*cos(a0),.7+(c-.45)*41.*spread-t*(.6+1.59*b)+sin(t*2.6+a*15.)*2.,r*sin(a0));
+    float opening=29.64+a*.35;
+    vec3 base=center+vec3(0.,17.,0.);
+    float flutter=time*(2.+3.*c)+d*6.28;
+    if(time<29.64){
+     r=3.+10.*b; a0=a*18.+time*3.;
+     q=vec3(r*cos(a0),28.*fract(c+.42*time)-13.,r*sin(a0));
+     opening=17.82+d*1.93;
+    }
+    float ground=smoothstep(32.71,33.39,time);
+    if(time>=31.13) {
+      float po=smoothstep(31.13,32.75,time);
+      q.y+=po*(8.+b*23.)*(1.-ground);
+      q.y+=ground*(7.2-8.5*d+4.*cos(flutter));
+      q.xz*=1.-.35*po+.34*ground;
+    }
+    q+=base;
+    float l=(.066+1.67*d*d*d)*(.47+.53*spread+.28*ground);
+    float width=pow(max(0.,sin(f*3.14159)),.77)*(.11+.16*c);
+    float turn=flutter*.66+6.*a;
+    vec3 dir=normalize(vec3(sin(turn),cos(turn),.6*sin(turn*2.3)));
+    vec3 normal=normalize(cross(dir,vec3(.3,.5,.8)));
+    vec3 side=cos(flutter*1.43)*normal+sin(flutter*1.43)*cross(dir,normal);
+    q+=l*((f-.5)*dir+(width*x*.67+.23*f*f)*side);
+    view=(viewMatrix*vec4(q,1.)).xyz;
+    float fade=smoothstep(opening,opening+.51,time)*smoothstep(3.5,13.,-view.z)*smoothstep(.2,2.,q.y);
+    fade*=1.-smoothstep(34.56,37.25,time);
+    if(time<29.64)fade*=1.-smoothstep(23.98,25.2,time);
+    float hot=time<24.1?1.:step(.76,d);
+    tint=vec4(mix(vec3(.17,.70,1.28),vec3(1.34,.68,.22),hot)*(.48+flash+.48*pow(abs(cos(flutter)),2.)),.83*fade);
+   }
+   gl_Position=projectionMatrix*vec4(view,1.);
+  }`,
+ fragmentShader:`
+  varying vec2 uv52;varying vec4 tint;
+  void main(){float u=uv52.x,v=uv52.y;
+   float falloff=(1.-u*u)*smoothstep(.0,.22,v)*(1.-smoothstep(.51,1.,v));
+   gl_FragColor=vec4(tint.rgb,tint.a*falloff);
+  }`
+ });
+ const cloud=new H(geo,mat);cloud.frustumCulled=false;cloud.renderOrder=6;fx.add(cloud);
+ return(t,root,c,l,b,h,a)=>{time.value=t;center.value.copy(root.position);flash.value=l+.69*b+h};
+}
+
+// Shards, loose wood fibres, and dust lifting off the lacquered floor.
+function hallBurst56(parent){
+ const random=Ds(261921),p=[],data=[],speeds=[],index=[];
+ function patch(type,cols,rows,base,dynamics){
+  const first=p.length/3;
+  for(let j=0;j<=rows;j++)for(let k=0;k<=cols;k++){
+   p.push(k*2/cols-1,j/rows,type);data.push(...base);speeds.push(...dynamics);
+   if(k*j){const n=first+j*(cols+1)+k;index.push(n-cols-2,n-cols-1,n-1,n-1,n-cols-1,n)}
+  }
+ }
+ // Each floor patch lifts at the arrival of the wavefront.
+ for(let i=0;i<(um()?23:41);i++){
+  const a=i*2.39996323+random()*.16,r=2.5+8*Math.pow(random(),1.6),lag=(r-2.5)/49+random()*.075;
+  const horizontal=10+random()*15,vertical=4.1+random()*5.5,width=.076+random()*.19;
+  patch(0,13,4,[a,r,lag,random()],[horizontal,vertical,width,random()]);
+  for(let n=0;n<(um()?15:28);n++){
+   const q=random()*2-1,fin=random(),mult=.59+.52*random()+.19*(1-q*q);
+   patch(1,1,1,[a+q*width,r+random()*.97,lag+.15*random(),random()],
+               [horizontal*(.62+.87*random()),vertical*mult,.025+.061*fin*fin,random()]);
+  }
+  for(let n=0;n<4;n++){
+   patch(2,1,1,[a+random()*.4-.2,r,lag+.12*random(),random()],
+               [horizontal*(.8+random()*.57),vertical*.38,1.02+random()*1.42,random()]);
+  }
+ }
+ const g=new re();
+ g.setAttribute('position',new ce(new Float32Array(p),3));
+ g.setAttribute('sprOrigin',new ce(new Float32Array(data),4));
+ g.setAttribute('sprVelocity',new ce(new Float32Array(speeds),4));g.setIndex(index);
+ const u={sprT:{value:0},sprGain:{value:1}};
+ const m=new te({uniforms:u,transparent:true,side:Nt,depthWrite:false,depthTest:true,toneMapped:false,
+ vertexShader:`
+ attribute vec4 sprOrigin,sprVelocity;
+ uniform float sprT,sprGain;
+ varying vec4 sInfo;
+ varying vec3 sUv;
+ void main(){
+  float x=position.x, f=position.y, kind=position.z;
+  float a=sprOrigin.x,r0=sprOrigin.y,s=sprOrigin.w, beta=sprVelocity.w;
+  float t=max(0.,sprT-sprOrigin.z), vx=sprVelocity.x,vy=sprVelocity.y,w=sprVelocity.z;
+  float fade=smoothstep(0.,.035,t)*(1.-smoothstep(1.24,1.87,sprT));
+  float decay=exp(-1.46*t), travel=(1.-decay)/1.46;
+  float r=r0+vx*travel,y=.072+t*(vy-10.1*t),strength=1.;
+  if(kind<.5){
+   // Dust lifts in broken lobes over the floorboards.
+   float edge=1.-x*x;
+   float finger=.61+.18*sin(11.*x+beta*41.)+.11*sin(23.*x-9.*s)+.145*sin(37.*x+beta*17.);
+   a+=x*w*(.77+.29*f)+.024*sin(t*7.+x*5.+s*12.)*f;
+   r=r0+vx*travel*(.58+.36*f+.18*f*f+.13*finger*f);
+   y=.055+f*max(0.,y)*edge*(.62*finger+.24*finger*f+.32);
+   strength=.43*edge*(1.-smoothstep(.28,.76,t));
+  }else if(kind<1.5){
+   // Gravity and drag, followed by a short, shallow secondary bounce.
+   float tau=vy/10.1;
+   if(t>tau){
+    float dt=t-tau;
+    y=.07+dt*(vy*.175-10.1*dt);
+    r-=vx*(travel-(1.-exp(-1.46*tau))/1.46)*.7;
+    strength=.44;
+   }
+   strength*=smoothstep(.03,.19,y);
+  }else{
+   r=r0+vx*travel*1.27;
+   y=.12+vy*travel*(.29+.47*beta);
+   strength=.36*smoothstep(.0,.125,t)*(1.-smoothstep(.47,1.55,t));
+  }
+  vec3 n=vec3(sin(a),0.,cos(a));
+  vec4 eye=modelViewMatrix*vec4(n*r+vec3(0.,max(.035,y),0.),1.);
+  float d=-eye.z;
+  float front=1.-.58*smoothstep(.72,.995,n.z);
+  fade*=strength*front*smoothstep(6.,16.,d)*sprGain;
+  if(kind>.5&&kind<1.5){
+   // Exposure streak aligned with the projected 3D velocity, not the screen radius.
+   vec3 v=mat3(modelViewMatrix)*(vx*decay*n+vec3(0.,vy-20.2*t,0.));
+   vec2 vel=v.xy+eye.xy*v.z/max(1.,d);
+   float lengthV=length(vel);
+   vec2 dir=vel/max(lengthV,.01);
+   float h=w*(1.3+2.4*beta)+min(lengthV*.006,.29);
+   eye.xy+=vec2(-dir.y,dir.x)*w*x*1.35+dir*h*(2.*f-1.);
+   fade*=.85;
+  }else if(kind>1.5){
+   float span=w*(.5+1.33*travel);
+   eye.xy+=vec2(1.74*span*x,(f*2.-1.)*min(span*.84,y+.23));
+  }
+  sInfo=vec4(kind,s,beta,fade);
+  sUv=vec3(x,f,t);
+  gl_Position=projectionMatrix*eye;
+ }`,
+ fragmentShader:`
+ varying vec3 sUv;
+ varying vec4 sInfo;
+ void main(){
+  float kind=sInfo.x,s=sInfo.y,b=sInfo.z,alpha=sInfo.w;
+  float x=sUv.x,f=sUv.y,t=sUv.z;
+  vec2 q=vec2(x,2.*f-1.);
+  vec3 col=vec3(1.,.52,.17);
+  if(kind<.5){
+   float fray=sin(11.*x+15.*s-7.*f+4.*t)*cos(21.*x+2.*f-b*30.);
+   float grain=sin(29.*x+21.*s+f*9.-t)*sin(40.*x+6.*f+11.*b);
+   alpha*=smoothstep(.0,.19,f)*(1.-smoothstep(.23,.96,f+.15*grain+.19*fray));
+   col=mix(vec3(.37,.11,.039),vec3(1.,.58,.23),.66+.15*fray+.11*grain);
+  }else if(kind<1.5){
+   float thin=step(.26,s);
+   float edge=abs(q.x+.09*sin(9.*q.y+17.*s))+.49*abs(q.y);
+   alpha*=1.-smoothstep(.77,.97,edge);
+   float glint=.5+.5*sin(19.*t+s*372.);
+   col=mix(vec3(2.17,.88,.19),mix(vec3(.16,.04,.02),vec3(.96,.58,.21),glint),thin);
+  }else{
+   float whorl=sin(6.*x+17.*b+t*4.)*cos(q.y*5.+s*24.-t*3.);
+   float rag=sin(21.*x+3.*whorl+b*21.)*sin(13.*q.y+2.*t+s*19.);
+   float n=dot(q,q)+whorl*.18+rag*.116;
+   float mass=1.-smoothstep(-.1,.91,n);
+   alpha*=mass*mass*(.72+.22*whorl+.19*rag)*smoothstep(.0,.24,f);
+   col=vec3(.42,.68,.91)+(.31*b+.15*rag);
+  }
+  gl_FragColor=vec4(col,clamp(alpha,0.,.92));
+ }`});
+ const spray=new H(g,m);spray.name='Lantern hall debris';
+ spray.position.set(0,0,-7);spray.frustumCulled=false;spray.visible=false;spray.renderOrder=6;parent.add(spray);
+ return function(secondsSinceContact,power=1){
+  spray.visible=secondsSinceContact>=0&&secondsSinceContact<1.87&&power>0;
+  if(!spray.visible)return;
+  u.sprT.value=secondsSinceContact;u.sprGain.value=power;
+ }
+}
+
+// The guard's heels scrape a lacquered wooden floor. Rebuild each emission
+// from the same displacement curve as the actor, including after a seek.
+function cedarWake56(fx){
+ const rnd=Ds(62453),pos=[],seed=[],speed=[],indices=[];
+ function panel(kind,origin,velocity,steps=1){
+  const start=pos.length/3;
+  for(let j=0;j<=steps;j++){
+   const k=start+j*2;
+   for(const i of [-1,1]){
+     pos.push(i,j/steps,kind);
+     seed.push(...origin);speed.push(...velocity)
+   }
+   if(j)indices.push(k-2,k-1,k,k,k-1,k+1)
+  }
+ }
+ // One instanced-looking batch. Put the soft dust behind solid splinters
+ // and glints, without sorting or allocating new geometry during the shot.
+ for(const foot of [-1,1]){
+   for(let j=0;j<19;j++){
+     const at=.99*(j/19)**1.45+.024*rnd();
+     panel(0,[foot,at,foot*(.33+1.36*rnd()),rnd()],
+       [.42+.31*rnd(),.15+.28*rnd(),.078+.062*rnd(),rnd()])
+   }
+   for(const edge of [-1,1])panel(1,[foot,0,edge,rnd()],[0,0,0,rnd()],44);
+ }
+ for(const foot of [-1,1])for(let k=0;k<14;k++){
+   const at=(k/14)**1.42*1.08+(foot===1?.024:0);
+   const energy=.33+.67*(1-at/1.15)**1.4;
+   for(let i=0;i<21;i++){
+     const a=foot*(rnd()-.22)*2.23-.19,s=rnd(),b=rnd();
+     const kind=i<6?2:i<16?3:4;
+     const size=kind===2?.009+.018*s*s:kind===3?.0022+.0038*s:.0033+.0047*s;
+     panel(kind,[foot,at+.049*rnd(),a,s],
+       [(.82+2.23*rnd())*energy,(.51+1.61*rnd())*energy,size,b])
+   }
+ }
+ const g=new re();g.setIndex(indices);
+ g.setAttribute('position',new ce(new Float32Array(pos),3));
+ g.setAttribute('heelOrigin',new ce(new Float32Array(seed),4));
+ g.setAttribute('heelVelocity',new ce(new Float32Array(speed),4));
+ const u={leftHeel:{value:new A()},rightHeel:{value:new A()},seconds:{value:0},power:{value:1}};
+ const mat=new te({uniforms:u,side:Nt,depthTest:true,depthWrite:false,transparent:true,toneMapped:false,
+ vertexShader:`
+ attribute vec4 heelOrigin,heelVelocity;
+ uniform vec3 leftHeel,rightHeel;
+ uniform float seconds,power;
+ varying vec4 detail;
+ varying vec3 uvAge;
+ float slide(float t){return 1.-pow(max(0.,1.-clamp(t/1.15,0.,1.)),2.4);}
+ void main(){
+   float x=position.x,v=position.y,id=position.z;
+   float leg=heelOrigin.x,at=heelOrigin.y,a=heelOrigin.z,s=heelOrigin.w;
+   float vx=heelVelocity.x,vy=heelVelocity.y,size=heelVelocity.z,b=heelVelocity.w;
+   vec2 heel=(leg<0.?leftHeel:rightHeel).xz;
+   vec2 shift=vec2(-.34,1.87), wind=vec2(-.179,.984);
+   if(id>.5&&id<1.5)at=v*1.15;
+   float t=max(0.,seconds-at);
+   vec2 src=heel+shift*(slide(at)-slide(seconds));
+   float drag=exp(-2.6*t),tau=(1.-drag)/2.6;
+   float life=smoothstep(.0,.016,t)*(1.-smoothstep(1.31,1.79,seconds))*power;
+   vec2 radial=vec2(sin(a),cos(a));
+   vec2 p=src;
+   float y=.027;
+   if(id<.5){
+     // Thin amber-lit cedar dust rolls off the trailing corner of the sole.
+     p+=radial*(.042+vx*tau)+wind*(1.57*tau+.029);
+     y+=vy*tau*.79;
+     life*=.173*smoothstep(.0,.076,t)*(1.-smoothstep(.18,.65,t));
+   }else if(id<1.5){
+     // Brief, narrow scuffs on the boards under the two edges of each boot.
+     p+=vec2(.984,.179)*(a*.047+x*.014+.003*sin(42.*v+8.*s));
+     y=.016;
+     life*=.73*(1.-smoothstep(.04,.25,t))*(1.-smoothstep(.38,.92,v));
+   }else if(id<3.5){
+     // A short ballistic hop. The first contact absorbs most of the energy.
+     float hit=2.*vy/9.81;
+     float h=clamp(t,0.,hit);
+     y+=h*(vy-4.905*h);
+     if(t>hit){
+       h=t-hit;
+       y+=max(0.,h*(.29*vy-4.905*h));
+       tau=mix((1.-exp(-2.6*hit))/2.6,tau,.31);
+     }
+     p+=radial*(.064+vx*tau)+wind*(.46*tau+.06);
+     if(id<2.5){
+       // Each splinter tumbles about its own long axis, then lands flat.
+       float turn=a+(19.*b-8.)*min(t,hit);
+       vec2 axis=vec2(sin(turn),cos(turn));
+       float pitch=sin(8.*s+28.*t)*(1.-smoothstep(.67*hit,1.18*hit,t));
+       float taper=.36-.22*v;
+       p+=size*((2.*v-1.)*axis*sqrt(max(0.,1.-pitch*pitch))+x*taper*vec2(axis.y,-axis.x));
+       y=max(.014,y+size*(2.*v-1.)*pitch);
+       life*=1.-smoothstep(hit+.057,hit+.39,t);
+     }else{
+       life*=1.-smoothstep(hit*.4,hit+.034,t);
+     }
+   }else{
+     // Loose gold dust is entrained by the gust and curls back to the floor.
+     float phase=s*6.283+t*9.;
+     p+=radial*(.045+vx*.56*tau)+wind*(1.77*tau+.031);
+     p.x+=.062*tau*sin(phase);
+     y+=tau*(.42+vy*.48+.16*sin(phase))-.22*t*t;
+     life*=(1.-smoothstep(.26,.74,t))*smoothstep(.014,.059,y);
+   }
+   vec4 eye=modelViewMatrix*vec4(p.x,max(.01,y),p.y,1.);
+   float d=-eye.z;
+   if(id<.5){
+     float r=size*(.62+3.08*tau);
+     eye.xy+=vec2(x*1.49*r,(2.*v-1.)*min(.76*r,y+.024));
+   }else if(id>2.5&&id<3.5){
+     vec2 rate=(radial*vx+wind*.46)*drag;
+     vec3 velocity=mat3(modelViewMatrix)*vec3(rate.x,vy-9.81*t,rate.y);
+     vec2 dir=velocity.xy+eye.xy*velocity.z/max(d,.3);
+     float len=max(.001,length(dir));
+     dir/=len;
+     eye.xy+=vec2(-dir.y,dir.x)*x*size+dir*(2.*v-1.)*(size+.009*len);
+   }else if(id>3.5){
+      eye.xy+=vec2(x,2.*v-1.)*size*(1.3+.67*cos(18.*t+27.*s));
+   }
+   detail=vec4(id,s,b,life*smoothstep(.38,1.12,d));
+   uvAge=vec3(x,v,t);
+   gl_Position=projectionMatrix*eye;
+ }`,
+ fragmentShader:`
+ varying vec4 detail;
+ varying vec3 uvAge;
+ void main(){
+  float id=detail.x,s=detail.y,b=detail.z,alpha=detail.w;
+  float x=uvAge.x,v=uvAge.y,t=uvAge.z;
+  vec2 q=vec2(x,2.*v-1.);
+  vec3 tint;
+  if(id<.5){
+    float mist=sin(11.*x+3.*t+b*13.)*cos(q.y*8.+s*18.-6.*t);
+    alpha*=1.-smoothstep(.02,1.,dot(q,q)+.16*mist);
+    tint=mix(vec3(.56,.35,.23),vec3(.94,.76,.53),s);
+  }else if(id<1.5){
+    alpha*=(1.-x*x)*(.42+.47*sin(113.*v+7.*s+17.*x)*sin(55.*v+2.*s));
+    tint=mix(vec3(.65,.21,.04),vec3(1.55,.91,.32),exp(-24.*t));
+  }else if(id<2.5){
+    float grain=.81+.18*sin(21.*x+1.61*v+4.*s);
+    float flash=.5+.5*cos(41.*t+b*31.);
+    tint=mix(vec3(.24,.074,.027),vec3(1.33,.74,.29),s*.46+flash*.45)*grain;
+    alpha*=1.-smoothstep(.71,1.,abs(q.y)+.23*x);
+  }else if(id<3.5){
+    tint=mix(vec3(1.13,.27,.026),vec3(1.68,1.17,.51),s);
+    alpha*=(1.-smoothstep(.01,1.,dot(q,q)))*(.54+.45*b);
+  }else{
+    tint=mix(vec3(1.4,.62,.066),vec3(1.86,1.44,.52),b);
+    alpha*=(1.-smoothstep(.02,1.,dot(q,q)))*(.71+.28*cos(29.*t+13.*s));
+  }
+  gl_FragColor=vec4(tint,clamp(alpha,0.,.96));
+ }`});
+ const wake=new H(g,mat);
+ wake.name='Cedar scuff';wake.frustumCulled=false;wake.renderOrder=7;wake.visible=false;fx.add(wake);
+ return function(t,hero,actor,strength=1){
+   wake.visible=hero.visible&&t>=33.55&&t<35.35;
+   if(!wake.visible)return;
+   hero.updateMatrixWorld(true);
+   for(const leg of actor.legs)leg.ankle.getWorldPosition(leg.s<0?u.leftHeel.value:u.rightHeel.value);
+   u.seconds.value=t-33.55;
+   u.power.value=.62+.38*Math.min(1,Math.max(0,strength));
+ };
+}
+
 // Keep every quill attached at the point where it leaves the skeleton.
 // Body, arm and leg have independent travelling fronts, in original score time.
 function makeFlock54(boss){
@@ -14436,10 +14825,10 @@ face54.fragmentShader='uniform float voice54;\n'+face54.fragmentShader.replace('
  detailed=mix(detailed,vec3(.029,.008,.013),.79*(1.-smoothstep(.53,1.22,aperture))*voice54);
  albedo=mix(warm,detailed,faceFront*keep);
 `);face54.needsUpdate=true;
-const coat54=makeFlock54(boss),spray54=spray52(filmGroup),rain54=weather52(filmGroup);
+const coat54=makeFlock54(boss),spray54=(xi.isHall?hallBurst56:spray52)(filmGroup),rain54=(xi.isHall?hallAir56:weather52)(filmGroup);
 const ribbons=weave54(filmGroup);
 const shade54=shadows54(filmGroup);
-const footspray=bootWake54(filmGroup);
+const footspray=(xi.isHall?cedarWake56:bootWake54)(filmGroup);
 const cloud54=pulseSprite(filmGroup,0x57bbff,boss.vfx.glowTex);
 const ease54=(t,a,b)=>It.smoothstep(t,a,b);
 const bell54=(t,c,w)=>Math.exp(-(((t-c)/w)**2));
@@ -14496,11 +14885,12 @@ function finish54({t,center,crown,hair,pebble,apex,arch,height,glide,gather,wing
   set(o(-11.46+7.11*u,.42-9.69*u,19.24+5.12*u),center.clone().lerp(pebble,.69).add(P(.5,-2,0)),44+3*u);blur=1.21-.72*u;
  }else if(t<22.81){
   const u=s(19.95,21.41),v=s(21.41,22.78);
-  set(P(.5-.83*u,1.20-.36*u+.47*v,30.46-.65*u+3.34*v),P(.2,12.89-1.6*load+height*(.64+.13*v)+2.03*v,-7),59+10*v);
+  set(P(.5-.83*u,(xi.isHall?1.41:1.20)-.36*u+.47*v,30.46-.65*u+3.34*v),P(.2,12.89-1.6*load+height*(.64+.13*v)+2.03*v,-7),59+10*v);
   zoom=.34*g(21.45,.212);shiver=kick*.69+.88*g(22.07,.16);
  }else if(t<23.92){
   let u=s(22.59,24.41);
-  set(here(25-11*u,59-18*u,22+9*u),here(0,15.45+3.45*u,0),53-5*u);roll=-.103+.092*u;
+  if(xi.isHall){set(here(-22+28*u,58-20*u,24+8*u),here(0,15.45+3.45*u,0),53-5*u);roll=.124-.155*u}
+  else {set(here(25-11*u,59-18*u,22+9*u),here(0,15.45+3.45*u,0),53-5*u);roll=-.103+.092*u;}
  }else if(t<25.79){
   // The chest jewel and the first five rows of body feathers.
   let u=s(23.73,25.99);
@@ -14523,18 +14913,18 @@ function finish54({t,center,crown,hair,pebble,apex,arch,height,glide,gather,wing
   set(o(-4.39-1.93*u,-.56-3.48*u,12.61+8.67*u),o(.034,-.68-2.75*u,.85),39.4+5.15*u);blur=1.89-.81*u;
  }else if(t<31.16){
   let u=s(29.37,31.46);
-  set(here(-14+16*u,12.56-6.6*u,43.64+4.67*beat),here(0,17.68-1.64*beat,.2),49.83+3.5*beat);
+  set(xi.isHall?here(12.6-21.18*u,16.33-11.37*u,46.21+4.67*beat):here(-14+16*u,12.56-6.6*u,43.64+4.67*beat),here(0,17.68-1.64*beat,.2),49.83+3.5*beat);
   shiver=.27*gust;roll=-.034+.047*u;zoom=.084*g(30.44,.22);
  }else if(t<32.04){
   let u=s(31.04,32.28);
-  set(here(19.8-28.9*u,-9.12+10.24*u,27.31+10.26*u),here(0,19.57,0),53.8+7*u);roll=-.101+.224*u;
+  set(xi.isHall?here(-18.34+21.3*u,-11.32+10.24*u,28.81+9.66*u):here(19.8-28.9*u,-9.12+10.24*u,27.31+10.26*u),here(0,19.57,0),53.8+7*u);roll=xi.isHall?.106-.19*u:-.101+.224*u;
  }else{
   const {push,slide,crouch}=brace54(t,Z.mesh,Z.actor);
   footspray(t,Z.mesh,Z.actor,push);
   const p=Z.mesh.position;
   if(t<33.63){
    const j=s(32.01,32.85),u=s(32.81,33.39);
-   set(P(.52-.51*j,1.3-.53*j+.43*u,31.56-.57*j+.51*u),
+   set(xi.isHall?P(.52-.51*j,1.3-.42*j+.44*u,31.56-.51*j+.51*u):P(.52-.51*j,1.3-.53*j+.43*u,31.56-.57*j+.51*u),
        P(.1,height*(.91-.16*j)+15.49-3.84*brace,-7),62.69+3.92*hit-5.67*u);
    zoom=.215*g(32.92,.16);shiver=hit*1.33+.38*g(33.54,.12);
   }else if(t<35.54){
@@ -14542,12 +14932,12 @@ function finish54({t,center,crown,hair,pebble,apex,arch,height,glide,gather,wing
    set(p.clone().add(P(2.81-.28*u,.31-.51*u,-1.39+2.85*u-.83*(1-slide))),
        p.clone().add(P(0,.11-.11*crouch,-.24+.56*(1-slide))),40.6+3.8*push+1.86*u);
    roll=.049*push-.082*g(33.79,.16);zoom=.091*g(33.77,.163);shiver=.146*g(33.77,.158);
-   blur=1.48;
+   blur=xi.isHall?2.18:1.48;
    light.position.copy(p).add(P(1.06,2.21,-1.18));
    windRefraction();
   }else{
    const u=s(35.34,38.39);
-   set(P(.19-.66*u,1.10+.54*u,31.78+.95*u),P(.56,13.81-2.44*u,-7),55+2*u)
+   set(xi.isHall?P(.57-.91*u,1.01+.63*u,31.78+.95*u):P(.19-.66*u,1.10+.54*u,31.78+.95*u),P(.56,13.81-2.44*u,-7),55+2*u)
   }
  }
  if(eye){
@@ -14563,12 +14953,20 @@ function finish54({t,center,crown,hair,pebble,apex,arch,height,glide,gather,wing
  light.intensity=t<2.15?4.16:t<14?7.62+12*eyeGlint:t<20.8?16+72*surge:42+94*kick+22*crest+65*beat+1198*hit+87*brace;
  if(t>=33.63&&t<35.54)light.intensity=10.6;
  if(t>22.76&&t<32.1)light.position.copy(chest).add(P(-4,5.1,7.74));
- cloud54(chest.clone().add(P(1,1,-6)),45,43,.34*s(23.64,25.2)*(1-s(31.01,31.84)));
+ cloud54(chest.clone().add(P(1,1,-6)),45,43,(xi.isHall?.46:.34)*s(23.64,25.2)*(1-s(31.01,31.84)));
  boss.headMesh.material.uniforms.uBlink.value=Math.min(1,boss.headMesh.material.uniforms.uBlink.value+.92*(s(23.11,24.27)-s(28.54,28.92)));
  boss.glintSprite.material.opacity=.78*g(10.407,.147)+.88*g(28.99,.11);
  if(t<13.5)boss.lensMat.opacity=.034+.09*eyeGlint;
  if(t>28&&t<30)boss.glintSprite.scale.set(2.34,.132,1);
  Gn.toneMappingExposure=start.exposure*(.789-.074*glide+.086*kick+.031*crest+.071*gust+.117*hit+.052*s(33.77,36.9));
+ if(xi.isHall){
+   if(t>20.8)light.intensity=42+94*kick+22*crest+65*beat+693*hit+129*g(29.95,1.12);
+   if(t>=33.63&&t<35.54)light.intensity=7.99;
+ const bellows=.16*bell54(t,21.42,.42)+.21*bell54(t,30.38,.38)+.47*bell54(t,32.86,.37);
+ Gn.toneMappingExposure=start.exposure*(.736-.051*glide+.064*kick+.02*crest+.043*gust+.109*hit+.036*s(33.77,36.9)-.14*bellows);
+ if(t>23.11&&t<33.44)light.color.setHex(0x75cdff);
+ if(t>=33.63&&t<35.54)light.color.setHex(0xffd193);
+ }
  if(t>23&&t<29.6)particles.visible=false;
  if(t>=33.63&&t<35.54){
    particles.visible=false;storm.visible=false;
