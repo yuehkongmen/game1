@@ -13730,7 +13730,7 @@ function liveEntrance(boss,camera,complete){
  let t=0,done=false;
  const smooth=(a,c)=>It.smoothstep(t,a,c),pulse=(a,c)=>Math.exp(-Math.pow((t-a)/c,2)),decay=(a,c)=>t<a?0:Math.exp(-(t-a)*c);
  const score=sceneSound(sound,()=>t,()=>gateMix().buffer,loadGateScore),toggle=score.toggle;
- const lines=[[1.92,4.36,hall?"無限城":"台北夜城 · "+(cityFight?.name||"信義區")],[7.67,8.9,"……是誰？"],[8.99,11.86,"是誰扯斷了本王的線？"],[13.89,16.12,"褪色的小東西……"],[16.12,18.82,"你的命線，本王看得一清二楚。"],[18.82,21.42,"斷過一次，還想再斷嗎？"],[24.36,26.04,"針已穿好。"],[26.04,27.78,"開始織吧。"],[33.17,35.32,"針織巨人"]];
+ const lines=[[7.67,8.9,"……是誰？"],[8.99,11.86,"是誰扯斷了本王的線？"],[13.89,16.12,"褪色的小東西……"],[16.12,18.82,"你的命線，本王看得一清二楚。"],[18.82,21.42,"斷過一次，還想再斷嗎？"],[24.36,26.04,"針已穿好。"],[26.04,27.78,"開始織吧。"],[33.17,35.32,"針織巨人"]];
  function stop(){
   if(done)return;
   done=true;score.stop();ut.stopBird();windRefraction();dollyLens();
