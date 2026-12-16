@@ -77,6 +77,43 @@ html,body{margin:0;background:#110e15;color:#fff5eb}
 #contest strong{font-variant-numeric:tabular-nums}#contest span{position:relative}#contest span::after{content:"";position:absolute;left:50%;height:14px;width:2px;top:-3px;background:#fff}
 @media(max-height:480px){#contest{top:75%;padding:7px 12px;font-size:14px}#contest span{margin:3px 0 6px}}
 
+#start-screen #difficulty-select{--accent:#efcb88;--wash:#a9762a47;--small:clamp(14px,min(1.12vw,2.1vh),21px);margin:clamp(12px,3.4vh,44px) 0 clamp(12px,2.6vh,36px)}
+#start-screen #difficulty-select[data-level=elden]{--accent:#ffb08a;--wash:#a939214f}
+#start-screen .trial-label{display:flex;align-items:center;gap:.9em;color:#e5cea1;font:600 var(--small)/1.4 var(--serif);letter-spacing:.17em}
+#start-screen .trial-rule{height:1px;flex:1;background:linear-gradient(90deg,#eed8aa82,#eed8aa26)}
+#start-screen .trial-label strong{font:500 1.34em/1.3 Georgia,serif;letter-spacing:.04em;color:var(--accent);font-variant-numeric:tabular-nums}
+#start-screen .trial-label b{font-size:.68em}
+#start-screen .trial-options{display:grid;grid-template-columns:1fr 1fr;gap:clamp(10px,1vw,20px);margin:clamp(8px,1.4vh,18px) 0}
+#start-screen .trial-options label{justify-content:center;min-height:clamp(46px,7vh,92px);gap:.48em;letter-spacing:.16em;font:600 clamp(18px,min(1.6vw,2.7vh),30px)/1.2 var(--serif);color:#d1c5ad;background:#0b0a0a88;touch-action:manipulation}
+#start-screen .trial-options label:hover{border-color:#ebd0a896}
+#start-screen .trial-options label:has(:checked){background:linear-gradient(90deg,var(--wash),#100b0a99 135%);border-color:var(--accent);color:#fff1d2;box-shadow:inset 0 0 0 2px #08080888,inset 0 0 0 3px var(--wash)}
+#start-screen .trial-options label:has(:checked):after{background:var(--accent);box-shadow:0 0 7px var(--accent)}
+#start-screen .trial-options svg{width:1.55em;height:1.4em;fill:currentColor;pointer-events:none;color:#b4a68e}
+#start-screen .trial-options input:checked+svg{color:var(--accent);filter:drop-shadow(0 0 5px var(--wash))}
+#start-screen #trial-tip{font:400 var(--small)/1.6 "Microsoft JhengHei","PingFang TC",sans-serif;color:#ebdfcb;letter-spacing:.045em;min-height:3.2em;max-width:24em;margin:0;white-space:pre-line;text-shadow:0 1px 4px #000}
+#hud #trial-mark{color:#ffc098;letter-spacing:.06em;font:600 clamp(11px,1.05vw,17px)/1.1 "Noto Serif TC",serif;white-space:nowrap;text-shadow:0 1px 3px #050305}
+#trial-mark[hidden]{display:none}
+body.touch #hud #trial-mark{font-size:10px}
+@media(max-width:760px){#hud .boss-header:has(#trial-mark:not([hidden])){gap:4px;flex-wrap:wrap}}
+@media(max-height:510px){
+ #start-screen #difficulty-select{margin:1.9vh 0 2vh;--small:clamp(12px,3.3vh,15px)}
+ #start-screen .trial-options{margin:1.7vh 0}
+ #start-screen .trial-options label{min-height:clamp(38px,11vh,49px);font-size:clamp(15px,4.4vh,22px)}
+ #start-screen #trial-tip{line-height:1.43;min-height:2.86em}
+}
+
+@media (orientation:landscape) and (max-height:450px){
+ #end-screen .end-card{padding:clamp(10px,calc(10vh - 20px),20px) 18px;max-height:94vh;max-height:94dvh;overflow-y:auto}
+ #end-screen #end-badge{margin-bottom:3px;padding:3px 10px}
+ #end-screen #end-title{margin:0;font-size:clamp(21px,6vh,24px)}
+ #end-screen #end-desc{font-size:clamp(14px,4vh,16px);line-height:1.4;margin:5px 0}
+ #end-screen .weave-recap{margin-top:3px}
+ #end-screen .stats-grid{margin:clamp(8px,calc(10vh - 24px),18px) 0;gap:7px}
+ #end-screen .stat-box{padding:6px}
+ #end-screen .end-actions{flex-direction:row;gap:8px}
+ #end-screen .end-actions button{min-height:44px;padding:7px 15px;font-size:16px}
+}
+
 </style>
 </head>
 <body>
@@ -214,7 +251,7 @@ html,body{margin:0;background:#110e15;color:#fff5eb}
  function load(name,next){
    if(fatal)return;
    var node=document.createElement('script');
-   node.src='./game/'+name+'.js?v=cross39';
+   node.src='./game/'+name+'.js?v=trial40';
    node.onload=function(){if(!fatal)next()};
    node.onerror=function(){fail('FILE-'+name.toUpperCase(),'無法載入遊戲程式檔',netHint,false)};
    document.body.appendChild(node);
