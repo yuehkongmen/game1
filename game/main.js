@@ -12579,10 +12579,7 @@ function ad(){
 }
 const chooseZone=Kn.querySelector('#choose-zone');
 cityUI=TPE.init();
-const cityStart=document.getElementById('city-start');
-const updateCityBtn=()=>cityStart.hidden=!Kn.querySelector('input[name=arena][value=taipei]').checked;
-Kn.addEventListener('change',updateCityBtn);updateCityBtn();
-cityStart.onclick=()=>cityUI.start();
+
 document.getElementById("choose-hero").onclick=()=>{
   rd("maps");
   if(!chooseZone)Kn.querySelector('[data-zone="'+vi+'"]').focus();
@@ -12632,7 +12629,7 @@ function r(){
  if(n.get("explore")==="1"){cityUI.start();return}
  if(boot.autoIntro??(!n.has("portrait")&&n.get("intro")!=="0"&&(n.get("intro")==="1"||!matchMedia("(prefers-reduced-motion: reduce)").matches)))s()
 }
-window.gameBoot.onEntry?window.gameBoot.onEntry(r):r()}).catch(o=>{window.gameBoot.error(),console.error(o)});function bc(){if(!(Ue||!bi.requestPointerLock))try{let o=bi.requestPointerLock();o&&typeof o.catch=="function"&&o.catch(()=>{})}catch(o){}}function cd(first=false){if(Lr){ut.init();sm(()=>uA(first))}}function uA(o){ut.init();if(o)loadGateScore();loadAwakening();xd();fc.start(ut);++prepRequest;const hero=battleHero();if(buildIfNeeded(hero),trialChoice(yt),freshScene=false,Z.cancelForm=()=>Wt.interrupt(!0),Z.defense.stamina=document.querySelector("input[name=evadeMode]:checked").value==="sp",Kn.classList.add("hidden"),sd.classList.add("hidden"),Tm.classList.add("hidden"),!o&&xi.supplyStations.length){let r=xi.supplyStations[0].pos;Z.body.position.set(r.x,1.5,r.z+2),Z.yaw=Math.atan2(r.x,r.z+24)}o?(vs(),yi.classList.add("hidden"),wi("gate"),Xa.classList.add("hidden"),ja.getDelta(),Wa=sx(mn,Me,Z,yt,pc,()=>{Wa=null,Xa.classList.remove("hidden"),ym(),vc("entry",dm)},()=>{Wa=null,Xa.classList.remove("hidden"),Pm(),ad()})):dm()}function ym(){let o=Z.getPosition();Z.mesh.position.copy(o),Z.update(0,li,Me,0),xi.update(0,li,Z),Nn.update(0,li,o,Me),vn.render()}
+window.gameBoot.onEntry?window.gameBoot.onEntry(r):r()}).catch(o=>{window.gameBoot.error(),console.error(o)});function bc(){if(!(Ue||!bi.requestPointerLock))try{let o=bi.requestPointerLock();o&&typeof o.catch=="function"&&o.catch(()=>{})}catch(o){}}function cd(first=false){if(Lr){ut.init();sm(()=>uA(first))}}function uA(o){ut.init();if(o)loadGateScore();loadAwakening();xd();fc.start(ut);++prepRequest;const hero=battleHero();if(buildIfNeeded(hero),trialChoice(yt),freshScene=false,Z.cancelForm=()=>Wt.interrupt(!0),Z.defense.stamina=document.querySelector("input[name=evadeMode]:checked").value==="sp",Kn.classList.add("hidden"),sd.classList.add("hidden"),Tm.classList.add("hidden"),!o&&xi.supplyStations.length){let r=xi.supplyStations[0].pos;Z.body.position.set(r.x,1.5,r.z+2),Z.yaw=Math.atan2(r.x,r.z+24)}o?(vs(),yi.classList.add("hidden"),wi("gate"),Xa.classList.add("hidden"),ja.getDelta(),Wa=sx(mn,Me,Z,yt,pc,()=>{Wa=null,Xa.classList.remove("hidden"),ym(),vc("entry",dm)},()=>{Wa=null,Xa.classList.remove("hidden"),Pm(),ad()})):dm()}function ym(){let o=Z.getPosition();Z.mesh.position.copy(o),Z.update(0,li,Me,0),xi.update(0,li,Z),Nn.update(0,li,o,Me)}
 // Stage the second oath on the battle floor. Keep the existing synced vocal and music master.
 // Share the unlocked game AudioContext. Avoid a second autoplay permission at the phase change.
 var awakeningLoad=null,awakeningBuffer=null;
@@ -13815,28 +13812,28 @@ function liveEntrance(boss,camera,complete){
    for(const {shoulder:s,elbow:e} of Z.actor.arms){s.rotation.x+=.86*gust;e.rotation.x+=.57*gust}
   }
   floor(t,flash+.08*arm,origin,1-back);xi.xinyiPulse?.(calm?0:thunder*.86);
-    // Aerial run-in, ground-level orbit, rack in to the hand, then a hard reverse on the first stroke.
+  // Start on the untransformed giant. Frame relative to the actor so each venue
+  // and replay has the same sightline, including when motion is reduced.
   const H=(x,y,z)=>hero.position.clone().add(point(x,y-.856,z));
   let eye,look,bank=0,fov=47,focal=null,flare=0;
-  const dive=smooth(2.71,5.88),rush=pulse(4.96,.63),whip=pulse(7.47,.213);
-  if(t<5.88){
-   const a=t/5.88,go=.41*a+.59*dive,theta=1.39-1.63*go;
-   const base=H(3.27*Math.sin(theta),.42,3.27*Math.cos(theta));
-   eye=point(21.6-23.4*go,(hall?28:32)*(1-.2*a),12.5+20.75*go).lerp(base,dive);
-   look=point(-7.9+6.2*a,hall?7.6:5.6,-11.5+11*a).lerp(H(.35,.84,-.31),smooth(1.9,4.84));
-   fov=53+8*rush;
-   bank=-.115*Math.sin(Math.PI*a)+.1*rush;
-   if(!hall){
-     // Sweep down Shifu Road. The spire, street signs and the hero lead into the same orbit.
-     const sweep=smooth(0,3.72),lean=smooth(.6,3.3),land=smooth(2.68,5.88);
-     eye=point(-9.4+13.3*sweep,57.7-47.06*sweep,73.6-33.3*sweep).lerp(base,land);
-     look=point(30.3-27*lean,84-79*lean,-33+43*lean).lerp(H(.35,.84,-.31),smooth(2.67,4.94));
-     fov=80-27*lean+7*rush;bank=-.043*Math.sin(Math.PI*a)+.06*rush
-   }
+  const rush=calm?0:pulse(4.96,.63),whip=calm?0:pulse(7.47,.213);
+  if(t<4.35){
+   const u=smooth(0,4.35),lead=smooth(.17,3.94);
+   const yaw=calm?-.71:-.69-.71*u;
+   const dist=calm?2.58+.37*u:1.58+2.27*lead;
+   const height=calm?1.40:1.63-.74*u;
+   eye=at(dist*Math.sin(yaw),height,dist*Math.cos(yaw));
+   look=head(0,-2.73,.24).lerp(at(0,1.01,0),calm?.62+.18*u:u);
+   fov=calm?42:39+6*u;
+   focal=center;
   }else if(t<7.47){
-   const u=(t-5.88)/1.59,angle=-.24-1.14*u-.89*smooth(7.11,7.47);
-   eye=H(3.27*Math.sin(angle),.42+.52*u,3.27*Math.cos(angle));
-   look=H(.35-.39*u,.84+.22*u,-.31-.78*smooth(7.18,7.47));fov=53-14*u+8*whip;bank=.093*whip
+   const u=smooth(4.35,7.47);
+   // Reverse angle down the street, past the giant's shoulder. Match the
+   // existing turn on the voice cue, without crossing the actor's silhouette.
+   eye=at(-.85+.23*u,1.48+.12*u,-2.74+.94*u);
+   look=at(-.45+.15*u,1.35+.27*u,.09);
+   fov=calm?43:39+4*rush+4*whip;
+   bank=.035*whip;
   }else if(t<12.64){
    const u=(t-7.47)/5.17,theta=1.83+1.16*whip-2.23*u;
    const dist=3.68-1.92*u;
@@ -13879,14 +13876,11 @@ function liveEntrance(boss,camera,complete){
    look=at(-3.7+2.43*u,13.82-1.47*brace,-.26);fov=55-8.5*u+3*blow;
    focal=chest;flare=.52*flash
   }
-  if(calm&&t<7.47){
-   const u=smooth(0,7.47);eye=H(-4.32+2.35*u,4.2-3.41*u,6.69-3.05*u);look=H(0,1,-2.11+1.79*u);fov=52;
-  }
   if(!calm){
    const jolt=.045*flash+.079*gust;
    eye.x+=jolt*Math.sin(t*59.8);eye.y+=jolt*Math.cos(t*65)
   }
-  const k=Math.max(1,(t<12.64||t>29.19?1.51:1.21)/camera.aspect);
+  const k=Math.max(1,(t<7.47?.78:t<12.64||t>29.19?1.51:1.21)/camera.aspect);
   camera.position.copy(eye).lerp(saved.eye,back);camera.lookAt(look);if(!calm)camera.rotateZ(bank);
   camera.quaternion.slerp(saved.aim,back);camera.near=It.lerp(t<30.41?.012:.096,saved.near,back);
   camera.fov=It.lerp(Math.min(111,2*Math.atan(Math.tan(fov*Math.PI/360)*k)*180/Math.PI),saved.field,back);
@@ -13915,7 +13909,7 @@ function vc(o,t){xi.xinyiPulse?.(0);wi("arrival"),yi.classList.add("hidden"),vs(
 if(o==="fall"){clearSpellShots();ho=knotFall(yt,Me,e);return}
 const rise=o==="rise";
 if(rise){yt.napeRing.visible=false;clearSpellShots();ut.stopBird();_i();ho=hallRise(yt,Me,e);return}
-ho=liveEntrance(yt,Me,e);
+ho=liveEntrance(yt,Me,e);vn.render();
 }function dm(){skillCross.reset();battleWeave.start();Ji.t0=performance.now();Ji.frames=0;Ji.cooldown=1;hm(),jv(!0),yi.classList.remove("hidden"),yi.classList.add("help-hidden"),document.body.classList.add("in-game"),wi("playing"),ja.getDelta(),Ue&&(Vn.reset(),Na()||q0()),(en.startQuick(),Ue||bc(),zs(Je()?Ue?"按住法術蓄力，拖曳瞄準，放開施放":"法術 1–5　短按施放，按住蓄力　左鍵魔彈　右鍵光束":Ue?"\u6309\u4F4F\u96F7\u62D6\u66F3\u7784\u6E96\uFF0C\u653E\u958B\u7A81\u65AC\u3000\u6309\u4F4F\u65E5\u9023\u65AC":"\u6309\u4F4F\u5DE6\u9375\u9023\u65AC\u3000\u6309\u4F4F 2 \u84C4\u529B\uFF0C\u653E\u958B\u885D\u81F3\u78B0\u649E\u3000\u6309\u4F4F 3 \u516D\u9023\u65AC\u3000Shift \u7FFB\u6EFE"))}function Pm(){cityUI.reset();fc.end(),en.mode="off",en.hideAll(),en.dialogue.finish(),document.pointerLockElement&&document.exitPointerLock(),sd.classList.add("hidden"),Tm.classList.add("hidden"),yi.classList.add("hidden"),document.body.classList.remove("in-game","cutscene"),ut.setGasJet(!1),yc("scout",vi),ne="title",Kn.classList.remove("hidden"),rd("home")}window.addEventListener("beforeunload",o=>{!["playing","paused","cutscene","beamFinish"].includes(ne)&&!(ne==="arrival"&&document.body.classList.contains("in-game"))||(o.preventDefault(),o.returnValue=!0)});function wi(o){if(o==="arrival"||o==="lastHit"||o==="beamFinish"){battleWeave?.hide();skillCross?.clear()}o!==ne&&_i(),ne=o,document.querySelector("#locks").hidden=document.querySelector("#lockring").hidden=!0,document.querySelector("#contest").hidden=!(o==="playing"&&(yt!=null&&yt.clash)),document.body.classList.toggle("cutscene",o==="cutscene")}var en=new Vu({get scene(){return mn},get camera(){return Me},get boss(){return yt},get player(){return Z},get gameWorld(){return xi},get vfx(){return Qi},isTouch:Ue},yi);function hd(){ne==="playing"&&(wi("paused"),ut.setGasJet(!1),vs(),sd.classList.remove("hidden"),document.pointerLockElement&&document.exitPointerLock())}function ly(){ne==="paused"&&sm(()=>{ne==="paused"&&dA()})}function dA(){sd.classList.add("hidden"),wi("playing"),ja.getDelta(),bc()}function cy(o){ne=o?"victory":"defeat",document.pointerLockElement&&document.exitPointerLock(),ut.setGasJet(!1),vs(),document.body.classList.remove("in-game"),document.getElementById("btn-restart").textContent=o?"\u518D\u6230\u4E00\u5834":"\u56DE\u8CDC\u798F\u91CD\u8A66";let t=document.getElementById("end-badge"),e=document.getElementById("end-title"),n=document.getElementById("end-desc"),i=document.getElementById("end-stats");o?(t.textContent="VICTORY",t.className="end-badge",e.textContent="針織巨人・討伐成功",n.textContent="魔王的命結遺落了。"):(t.textContent="DEFEAT",t.className="end-badge defeat",e.textContent="討伐失敗…",n.textContent=Je()?"\u7528\u98DB\u884C\u62C9\u958B\u8DDD\u96E2\uFF0C\u518D\u7528\u5149\u675F\u7784\u6E96\u7E54\u8863\u5F8C\u65B9\u7684\u547D\u7D50\u3002\u98DB\u884C\u80FD\u91CF\u4E0D\u8DB3\u6642\u53EF\u5728\u5730\u9762\u4F11\u606F\u3002":"\u7528\u96D9\u9264\u7E5E\u80CC\uFF0C\u7784\u6E96\u767C\u5149\u547D\u7D50\u3002\u5148\u64CA\u7834\u8173\u8E1D\u80FD\u8B93\u547D\u7D50\u50B7\u5BB3\u66F4\u9AD8\u3002\u7DA0\u8272\u88DC\u7D66\u7AD9\u80FD\u6062\u5FA9\u751F\u547D\u8207\u74E6\u65AF\u3002");if(yt.hardTrial)t.textContent+="  ·  死鬥";if(battleWeave?.active){const recap=document.createElement("span");recap.className="weave-recap";recap.textContent="引雷 "+battleWeave.lures+"　返雷 "+battleWeave.returns+"　壓過 "+skillCross.wins+"　互消 "+skillCross.ties;n.append(recap)}let r=Math.floor(mc/60),a=Math.floor(mc%60).toString().padStart(2,"0");i.innerHTML=`
     <div class="stat-box"><div class="sv">${r}:${a}</div><div class="sl">\u6230\u9B25\u6642\u9593</div></div>
     <div class="stat-box"><div class="sv">${gc}</div><div class="sl">\u6700\u9AD8\u55AE\u64CA\u50B7\u5BB3</div></div>

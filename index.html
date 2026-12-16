@@ -116,13 +116,7 @@ body.touch #hud #trial-mark{font-size:10px}
 
 </style>
 <style>
-#start-screen .panorama .tpe-actions{display:flex;gap:clamp(8px,1vw,18px)}
-#start-screen .panorama .tpe-actions .gold{flex:none}
-#start-screen .panorama .tpe-actions button[hidden],#tpe[hidden],#tpe [hidden],.tpe-back[hidden]{display:none!important}
-#start-screen .panorama #city-start{color:#ffe4ab;border:1px solid #d9b478;background:linear-gradient(116deg,#121f2beb,#172126b5);text-shadow:0 1px 3px black;box-shadow:inset 0 0 0 3px #13191e9e,inset 0 0 0 4px #bc995771}
-#start-screen .panorama #city-start:hover{background:#2f4145}
-@media(orientation:portrait){#start-screen .panorama .tpe-actions .gold{width:auto;flex:1;font-size:clamp(14px,3.6vw,22px);letter-spacing:.06em;margin-inline:0}}
-@media(orientation:landscape) and (max-width:840px){#start-screen .panorama .tpe-actions .gold{width:26vw;min-width:0;font-size:clamp(13px,2vw,16px);letter-spacing:.07em}}
+#tpe[hidden],#tpe [hidden],.tpe-back[hidden]{display:none!important}
 #tpe{position:fixed;inset:0;z-index:9900;color:#f8f3e6;font:15px/1.5 "PingFang TC","Microsoft JhengHei",sans-serif;touch-action:none;--left:max(18px,env(safe-area-inset-left));--right:max(18px,env(safe-area-inset-right));--top:max(15px,env(safe-area-inset-top));--base:max(16px,env(safe-area-inset-bottom));user-select:none;--gold:#edcd93}
 #tpe button{font:inherit;color:inherit;white-space:nowrap;cursor:pointer;min-height:42px;padding:8px 15px;background:linear-gradient(120deg,#07141fee,#11222ecf);border:1px solid #e3ca915d;border-radius:5px;letter-spacing:.08em;box-shadow:0 3px 18px #0003;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
 #tpe button:active,#tpe button[aria-pressed=true]{background:#f0d9a4;color:#122131}
@@ -324,7 +318,7 @@ body .modal-backdrop .end-actions:has(.tpe-back:not([hidden]))>button{padding:10
  function load(name,next){
    if(fatal)return;
    var node=document.createElement('script');
-   node.src='./game/'+name+'.js?v=tpe45';
+   node.src='./game/'+name+'.js?v=entry46';
    node.onload=function(){if(!fatal)next()};
    node.onerror=function(){fail('FILE-'+name.toUpperCase(),'無法載入遊戲程式檔',netHint,false)};
    document.body.appendChild(node);
