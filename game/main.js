@@ -7,7 +7,7 @@ if(m!==D&&(m=D,x=R),l.ended){M();return}if(R-x>6500){M(!g);return}if(!g)return;l
  r.querySelector(".arrival-wait").textContent=film.title;
  if(film.caption)r.append(film.caption);
 }
-let _=film?.src||(i?"./thread-":"./game/strand-"+f+"-")+(u?"mobile":"wide")+".mp4?v="+(i?"loom63":"knit6");return l.getAttribute("src")!==_&&(l.src=_),document.addEventListener("visibilitychange",E),c.onclick=M,h.onclick=T,c.focus({preventScroll:!0}),w(),{stop:M,draw:S,toggle:T,movie:l,get time(){return l.currentTime}}}
+let _=film?.src||(i?"./thread-":"./game/strand-"+f+"-")+(u?"mobile":"wide")+".mp4?v="+(i?"ink64":"knit6");return l.getAttribute("src")!==_&&(l.src=_),document.addEventListener("visibilitychange",E),c.onclick=M,h.onclick=T,c.focus({preventScroll:!0}),w(),{stop:M,draw:S,toggle:T,movie:l,get time(){return l.currentTime}}}
 // Short foley grains are rendered once into a mono sample bank. Events combine
 // them with independent pitch, position, onset and depth. No combat RNG is used.
 class Sound58{
