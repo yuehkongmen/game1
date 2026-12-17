@@ -6181,14 +6181,22 @@ function frameCombat(hero,camera,at,lock,front,dt,shake){
   }else s.duel=0;
   const duel=s.duel*(1-seaEase(front*2))*(hero.dash?1-seaEase(Math.sin(Math.PI*hero.dash.k)*2):1);
   s.active=mix>.002||duel>.002;
-  if(!s.active){s.orbitYaw=s.framedFov=null;return}
+  if(!s.active){s.orbitYaw=s.framedFov=null;s.cross=0;return}
   const aim=s.aim;
   aim.position.copy(camera.position);aim.quaternion.copy(camera.quaternion);
   aim.fov=camera.fov;aim.aspect=camera.aspect;aim.updateProjectionMatrix();aim.updateMatrixWorld();
   // Keep aiming and movement on the control lens. Only the visible
   // shoulder orbit needs a speed limit when the knight passes through.
   const orbit=knight&&mix>.002&&(!!lock||s.orbitYaw!=null);
-  const turnLimit=dt*16;
+  // A locked glide can cross both shoulders in one cut. Leave space
+  // before it reaches the player, then hold that framing across all three
+  // strokes instead of zooming in and out between them.
+  const calm=calmFlight.matches;
+  const cut=b.knightAI58;
+  const glide=orbit&&lock&&cut?.mode==="glide"&&(cut.index>0||cut.age>=cut.wait-.14);
+  const settling=lock&&s.cross>.5&&cut?.mode==="recover"&&cut.age<.24;
+  s.cross=orbit?ease(s.cross||0,glide||settling?1:0,glide?10:4):0;
+  const turnLimit=dt*It.lerp(16,calm?7.4:9.4,s.cross);
   let yaw=hero.yaw;
   if(orbit&&s.orbitYaw!=null){
     const delta=hero.yaw-s.orbitYaw;
@@ -6196,7 +6204,6 @@ function frameCombat(hero,camera,at,lock,front,dt,shake){
   }
   s.orbitYaw=orbit?yaw:null;
   const sy=Math.sin(yaw),cy=Math.cos(yaw),high=seaEase((hero.pitch+.04)/.66);
-  const calm=calmFlight.matches;
   const far=calm?.28:s.far||0;
   // In free look preserve the player's heading and leave room below the
   // reticle for the feet. Ease back to the normal view when looking away.
@@ -6215,8 +6222,12 @@ function frameCombat(hero,camera,at,lock,front,dt,shake){
   if(mix<=.002){settleKnightLens61(s,camera,duel,dt);camera.updateProjectionMatrix();return}
   const pull=calm?1:1.25*s.danger+4.45*s.sky;
   const near=seaEase((5.6-hero.cam.dist)/2.3);
+  const shoulderRear=Math.max(3.45,hero.cam.dist-.98);
+  // Keep a close camera behind the blade's return arc. The existing
+  // wall trace still limits the entire extension before rendering.
+  const extraRear=Math.max(Ue?.58:.96,(Ue?5.32:5.88)-shoulderRear);
   const rear=It.lerp(hero.cam.dist+1.05+2.24*high+pull+.84*s.high,
-     Math.max(3.45,hero.cam.dist-.98)+1.28*far+1.01*high,duel);
+     shoulderRear+1.28*far+1.01*high+s.cross*extraRear,duel);
   const skillBar=!Ue&&hero.heroType==="mage"?seaEase((1440-innerWidth)/320)*.19:0;
   const offset=It.lerp(hero.cam.shoulder+rear*Math.min(.175+skillBar,(.15+skillBar*.6)*camera.aspect),
     Math.min(1.58+skillBar,.17*rear*camera.aspect),duel);
@@ -6263,7 +6274,7 @@ function frameCombat(hero,camera,at,lock,front,dt,shake){
   const brow=Math.atan2(b.root.position.y+knightCrown-eye.y,extent+distance);
   if(frame>0){
     const fit=360/Math.PI*Math.atan(Math.tan(Math.max(0,brow-feet)*.5)/(Ue?.53:.67));
-    fov=It.lerp(fov,Math.min(80,Math.max(39-10*far,fit)),frame);
+    fov=It.lerp(fov,Math.min(80,Math.max(It.lerp(39-10*far,Ue?42:46,s.cross),fit)),frame);
   }
   const crown=Math.atan2(at.y+1.25-eye.y,distance);
   const half=Math.atan(Math.tan(fov*Math.PI/360)*(.56+.035*s.sky));
