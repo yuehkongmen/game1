@@ -59,3 +59,12 @@ Boss head shape (boss_head.bin / boss_hair.bin, since Dec 2026): generated local
 (Tencent Hunyuan 3D 2.1 Community License - check its terms before any commercial use) from boss_face_hd.png,
 a frontal portrait generated with OpenAI Codex image generation from the boss photo. Builder: scripts/build_gen_head.mjs.
 The Lee Perry-Smith scan above is only used by the older scripts/build_scan_head.mjs pipeline.
+
+Thunder recording (game/thunder-roll.mp3)
+"Thunder crack 2B.ogg" by Jud McCranie, 17 April 2022
+https://commons.wikimedia.org/wiki/File:Thunder_crack_2B.ogg
+Excerpt at 3.566 s, trimmed to 2.78 s, filtered, level adjusted, faded
+and encoded as stereo MP3 for this game. Both the source and this edited
+recording are licensed under Creative Commons Attribution-ShareAlike 4.0
+International (CC BY-SA 4.0).
+https://creativecommons.org/licenses/by-sa/4.0/
