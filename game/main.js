@@ -318,6 +318,7 @@ Sound58.score={
  lock:[['cry',.39,1.08],['edge',.36,.72]],
  dive:[['rush',1.05,.72],['cry',.41,1.01],['feathers',.67,1.02,.23]],
  impact:[['earth',1.26],['feathers',.82,.72],['pressure',.91,1.45]],
+ wingCrash:[['earth',1.13,.86],['rumble',.57,1.12,.035],['ice',.67,.82,.058,-.24],['crystal',.34,.91,.16,.24]],
  fall:[['cry',.47,.66],['feathers',.83,.77],['rumble',.63,.92,.24]],
  hurt:[['meat',1.07,.69],['snap',.85,.91],['thud',.51,.89,.026]],
  guard:[['clang',.66,.59],['thud',.79,1.21]],
@@ -5201,7 +5202,7 @@ function poseSky57(b,clock){
  const breath=sin(c*3.6);
  r.pelvis.position.y+=posture(-.28*lift*(1-brake)+.38*pull-2.18*low+.18*brake-1.1*twist,-8.67-.06*bump+.028*breath);
  // Compensate for the arc traced by the knees while pushing off the floor.
- if(rise)r.pelvis.position.y+=1.32*w*(1-w);
+ if(source==="rise")r.pelvis.position.y+=1.32*w*(1-w);
  if(recover)r.pelvis.position.y+=(8.7-2.67*w)*w*(1-w);
  r.pelvis.rotation.set(lean,0,roll);
  r.spine.rotation.x=posture(.14+.05*lift+.18*sweep+.2*twist,.49+.017*breath);
@@ -5382,7 +5383,8 @@ function disruptSky57(b,hit,part,impact,indirect){
  switchSky57(f,"fall");
  b.state="wingBreak";b.landing=null;b.guard=false;b.timing=null;b.stagger=0;b.ankleHit=false;
  b.intent.group.visible=false;b.intent.note="";b.intent.left=null;b.sky.group.visible=false;
- b.vfx.spawnHitBurst(impact.clone(),0xb9fbff,24,true);ut.birdCue("fall");
+ if(!calmFlight.matches)b.vfx.spawnHitBurst(impact.clone(),0xb9fbff,um()?12:24,false);
+ ut.birdCue("fall");
  combatBeat(.051,.34,.46);return "青鳥擊落！";
 }
 // Two telegraphed feathers released from the moving wing. Both aim points
@@ -5485,11 +5487,10 @@ function skyTick57(b,h,dt,clock,shake){
    p.y=f.height*(1-u*u)+Math.min(.65,f.height*.22)*Math.sin(u*Math.PI);
    f.bank=f.lastBank*(1-sm);f.low=f.lastLow*(1-sm);
    if(u===1){
-     b.air=0;f.down=b.hardTrial?2.12:2.78;f.recover=.86;
+     // The fall has blended to full collapse even if takeoff was interrupted.
+     // Keep that weight through the opening and the first frame of recovery.
+     f.weight=1;b.air=0;f.down=b.hardTrial?2.12:2.78;f.recover=.86;
      switchSky57(f,"down");b.open=b.restTime=f.down;b.stagger=0;
-     const ground=p.clone().setY(.26);
-     b.vfx.spawnShockwave(ground,0xaeebff,10);b.vfx.spawnHitBurst(ground,0xffcc87,26,false);
-     b.vfx.spawnSteam(ground,3);ut.birdCue("impact");shake?.(.55)
    }
  }else if(phase==="down"){
    if(u===1)switchSky57(f,"recover")
@@ -5514,7 +5515,19 @@ function skyTick57(b,h,dt,clock,shake){
    b.open=b.restTime=phase==="recover"?.14:b.hardTrial?1.32:1.85;b.flightDelay=b.hardTrial?.65:.82;
    b._resetBoneRotations();b.spread(clock,1,0)
  }
- b._syncPhysicsBodies();return true
+ b._syncPhysicsBodies();
+ if(falling&&f.mode==="down"){
+   // A harmless crash has two local contacts. Reserve the danger ring for the dive.
+   ut.birdCue("wingCrash");
+   if(!calmFlight.matches){
+     for(const knee of [b.bones.kneeL,b.bones.kneeR]){
+       const contact=knee.getWorldPosition(new A()).setY(.24);
+       b.vfx.trails.sparks(contact,0x91efff,um()?5:10,3.8)
+     }
+     shake?.(.55)
+   }
+ }
+ return true
 }
 
 function tx(boss,hero,dt,clock,shake){
@@ -7499,7 +7512,8 @@ applyExplosionImpulse(t,e,n){let i=new I(t.x,t.y,t.z);for(let s of this.dynamicB
 }}};var B0=()=>new A,rv=o=>Math.min(1,Math.max(0,o)),N0={stomp:"\u91CD\u8E0F \xB7 \u7FFB\u6EFE\u6216\u5347\u7A7A",slam:"\u96D9\u638C \xB7 \u96E2\u958B\u843D\u9EDE",laser:"\u96F7\u5C04 \xB7 \u6A6B\u5411\u79FB\u52D5",sweep:"\u6A6B\u6383 \xB7 \u907F\u958B\u5F27\u7DDA"},z0={stomp:.32*.72,slam:.38*.72,laser:0,sweep:0};function av(o,t,e,n){let i=new H(t,new Tt({color:e,opacity:n,transparent:!0,depthWrite:!1,side:Nt,toneMapped:!1}));return o.add(i),i.renderOrder=6,i}function U0(o,t,e){let n=o.clone().lerp(t,e);return n.y+=Math.sin(e*Math.PI)*9,n}var Pu=class{constructor(t){this.group=new Ht,t.add(this.group),this.floor=ba(this.group),this.route=wa(this.group),this.time=0,this.dot=av(this.group,new Re(.55,12,10),16772503,.99),this.group.visible=!1}sweep(t){let{chest:e,shoulderR:n}=t.bones,i=[];for(let s=0;s<=28;s++)t.sweepPose(s/28),i.push(t.handRProxy.getWorldPosition(B0()));t._resetBoneRotations();for(let s of[this.arc,this.width])s&&(this.group.remove(s),s.geometry.dispose(),s.material.dispose());this.arc=Cu(this.group,i,.34,16757560),this.arc.material.depthTest=!1,this.arc.renderOrder=11,this.points=i,this.width=Cu(this.group,i,6.8),this.curve=new Qe(i)}draw(t){var h;let e=t.attackType,n=t.state==="telegraph",i=t.state==="attack",s=(n||i&&!t.attackHitApplied)&&!t.isDead,r=t.sideLaser.state==="charge"||t.sideLaser.state==="fire"&&!t.sideLaser.hit,a=((h=t.attacker)==null?void 0:h.getPosition())||B0(),l=this.time+=t.frameDt||.016;if(this.group.visible=!1,this.wakeGroup&&(this.wakeGroup.visible=t.state==="soar"),this.route.visible=this.floor.visible=this.dot.visible=!1,this.arc&&(this.arc.visible=this.width.visible=!1),this.note="",this.urgent=!1,this.risk=!1,this.left=null,this.laserNote=false,t.isDead||t.rising||t.clash)return;let c=(d,u,f,laser=false)=>{let p=Math.max(0,u);(this.left===null||f&&!this.risk||f===this.risk&&p<this.left)&&(this.left=p,this.risk=f,this.urgent=f&&p<.45,this.laserNote=laser,this.note=d+(p>0?"\u3000"+p.toFixed(1)+" s":"\u3000\u51FA\u62DB\u4E2D"))};t.timing&&c(t.timing.text,t.timing.left,t.timing.risk);for(let d of t.yarnBombs){let u=d.fuse-d.t;d.to.distanceTo(a)<d.radius&&c("\u6BDB\u7DDA\u5F48 \xB7 \u907F\u958B\u843D\u9EDE",u,!0)}if(t.sky57){
   const f=t.sky57;
   if(t.state==="wingBreak"){
-    this.note=f.mode==="fall"?"青鳥失速":f.mode==="down"?"擊落 · 追擊命結":"青鳥起身";
+    if(f.mode==="down")this.note=t.canHitKnot()?"擊落 · 追擊命結":"擊落 · 繞背";
+    else this.note=f.mode==="fall"?"青鳥失速":"青鳥起身";
     return
   }
   this.group.visible=true;
