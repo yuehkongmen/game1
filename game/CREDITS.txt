@@ -68,3 +68,12 @@ and encoded as stereo MP3 for this game. Both the source and this edited
 recording are licensed under Creative Commons Attribution-ShareAlike 4.0
 International (CC BY-SA 4.0).
 https://creativecommons.org/licenses/by-sa/4.0/
+
+Rolling thunder (game/rolling-thunder.mp3)
+"Thunder crack 2B.ogg" by Jud McCranie, 17 April 2022
+https://commons.wikimedia.org/wiki/File:Thunder_crack_2B.ogg
+Based on the excerpt above. Edited into a 4.60 second rolling thunderclap
+using pitch-shifted layers, staggered reflections, stereo filtering, fades,
+equalisation and limiting. This edited recording is also licensed under
+Creative Commons Attribution-ShareAlike 4.0 International (CC BY-SA 4.0).
+https://creativecommons.org/licenses/by-sa/4.0/

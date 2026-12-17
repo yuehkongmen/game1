@@ -222,6 +222,15 @@ body .modal-backdrop .end-actions:has(.tpe-back:not([hidden]))>button{padding:10
 </style>
 </head>
 <body>
+<template id="verdict-art">
+<div class="seal70" aria-hidden="true"><i class="thread70"></i><svg viewBox="-50 -50 100 100" aria-hidden="true"><g class="split70 east70"><path class="fibre70" pathLength="1" d="M0 -42C3 -28 13 -27 20 -22C31 -14 28 0 14 12C7 18 2 29 0 42M0 -30C23 -27 27 -11 8 5S-1 28 0 32M0 -42V-26M0 26V42"/>
+  <path class="fibre70" pathLength="1" d="M0 -30C2 -23 10 -15 18 -10S40 -1 48 0C26 3 6 13 0 30M32 -9Q39 -4 44 -4M32 9Q39 4 44 4"/>
+  <path class="knot70" d="M0 -24 Q3 -3 25 0Q3 3 0 24Z"/>
+  <path fill="currentColor" stroke="none" d="M32 -2L35 0 32 2 29 0ZM0 -48L2 -43 0 -38ZM0 48L2 43 0 38Z"/></g><g class="split70 west70"><g transform="rotate(180)"><path class="fibre70" pathLength="1" d="M0 -42C3 -28 13 -27 20 -22C31 -14 28 0 14 12C7 18 2 29 0 42M0 -30C23 -27 27 -11 8 5S-1 28 0 32M0 -42V-26M0 26V42"/>
+  <path class="fibre70" pathLength="1" d="M0 -30C2 -23 10 -15 18 -10S40 -1 48 0C26 3 6 13 0 30M32 -9Q39 -4 44 -4M32 9Q39 4 44 4"/>
+  <path class="knot70" d="M0 -24 Q3 -3 25 0Q3 3 0 24Z"/>
+  <path fill="currentColor" stroke="none" d="M32 -2L35 0 32 2 29 0ZM0 -48L2 -43 0 -38ZM0 48L2 43 0 38Z"/></g></g></svg></div>
+</template>
 <main id="launch" class="ask">
 <section id="sound-choice" role="dialog" aria-modal="true" aria-labelledby="sound-question" aria-describedby="sound-hint">
 <h1>小偉<span>ㄉ</span>髮環</h1>
@@ -356,7 +365,7 @@ body .modal-backdrop .end-actions:has(.tpe-back:not([hidden]))>button{padding:10
  function load(name,next){
    if(fatal)return;
    var node=document.createElement('script');
-   node.src='./game/'+name+'.js?v=wing70';
+   node.src='./game/'+name+'.js?v=storm71';
    node.onload=function(){if(!fatal)next()};
    node.onerror=function(){fail('FILE-'+name.toUpperCase(),'無法載入遊戲程式檔',netHint,false)};
    document.body.appendChild(node);
@@ -439,6 +448,16 @@ body .modal-backdrop .end-actions:has(.tpe-back:not([hidden]))>button{padding:10
  status('正在讀取遊戲介面','請稍候，正在載入介面與樣式。',12,'FILES');
  timer=setTimeout(function(){if(!ready&&!fatal)fail(stage+'-SLOW','啟動時間過長','請檢查網路連線後重新載入，也可以先用流暢模式啟動。',true)},90000);
  load('interface',function(){
+   const result=el('end-screen');
+   result.setAttribute('role','dialog');
+   result.setAttribute('aria-modal','true');
+   result.setAttribute('aria-labelledby','end-title');
+   result.setAttribute('aria-describedby','end-desc');
+   el('end-badge').before(el('verdict-art').content.cloneNode(true));
+   const style=document.createElement('link');
+   style.rel='stylesheet';
+   style.href='./game/verdict.css?v=storm71';
+   document.head.appendChild(style);
    el('start-screen').inert=true;
    if(!document.getElementById('game-canvas')||getComputedStyle(document.getElementById('game-canvas')).display!=='block'||!document.getElementById('btn-start')){
        fail('INTERFACE','遊戲介面不完整',netHint,false);return;
