@@ -5678,6 +5678,11 @@ function clearLanding(boss,target,limit){
  }
 }
 
+// One scale for the coronation, the duel and the fall. Only the knight's
+// body and equipment grow. Lane widths and damage tests stay in world metres.
+const knightScale=1.20,knightUnit=.060*knightScale;
+const knightClearance=.55*knightScale,knightCrown=1.9*knightScale;
+
 function controlLens(hero,camera){
   return hero.cam?.follow?.active ? hero.cam.follow.aim : camera
 }
@@ -5733,10 +5738,10 @@ function frameCombat(hero,camera,at,lock,front,dt,shake){
   const free=duel*(1-mix)*seaEase((camera.position.distanceTo(at)-1.65)/1.5);
   if(free>.001){
     const peak=seaEase(b.root.position.y/4.8);
-    const tight=49-10*far+15*peak;
+    const tight=44-10*far+15*peak;
     const tilt=Math.max(0,Math.atan2(hero.cam.height+.79,hero.cam.dist)-Math.atan(.57*Math.tan(tight*Math.PI/360)));
     const gap=Math.hypot(b.root.position.x-camera.position.x,b.root.position.z-camera.position.z);
-    const headroom=Math.atan((Ue?.42:.67)*Math.tan(tight*Math.PI/360))-Math.atan2(b.root.position.y+1.9-camera.position.y,gap);
+    const headroom=Math.atan((Ue?.42:.67)*Math.tan(tight*Math.PI/360))-Math.atan2(b.root.position.y+knightCrown-camera.position.y,gap);
     s.tilt=ease(s.tilt||0,It.clamp(headroom,-.07,tilt),15);
     camera.position.x+=cy*.92*free;camera.position.z-=sy*.92*free;
     camera.rotateY(.102*free);camera.rotateX(-s.tilt*free);
@@ -5752,7 +5757,7 @@ function frameCombat(hero,camera,at,lock,front,dt,shake){
     Math.min(1.58+skillBar,.17*rear*camera.aspect),duel);
   // On touch the name, health bar and attack caption occupy the top
   // of the screen. Lower the shoulder while grounded to leave them clear.
-  const inset=Ue?duel*(1-high)*.42:0;
+  const inset=duel*(1-high)*(Ue?.55:.29);
   const lift=hero.cam.height+.52*high+.75*s.danger-1.15*s.sky-.32*s.high-.27*near*high-inset;
   const eye=at.clone().add(new A(sy*rear+cy*offset,lift,cy*rear-sy*offset));
   let reach=1;
@@ -5790,10 +5795,10 @@ function frameCombat(hero,camera,at,lock,front,dt,shake){
   // Protect the ground tell and the top of a jumping knight. Retract the
   // zoom near a wall instead of clipping a shoulder into the camera.
   const frame=duel*seaEase((distance-1.9)/1.55);
-  const brow=Math.atan2(b.root.position.y+1.9-eye.y,extent+distance);
+  const brow=Math.atan2(b.root.position.y+knightCrown-eye.y,extent+distance);
   if(frame>0){
-    const fit=360/Math.PI*Math.atan(Math.tan(Math.max(0,brow-feet)*.5)/(Ue?.50:.65));
-    fov=It.lerp(fov,Math.min(80,Math.max(43-11*far,fit)),frame);
+    const fit=360/Math.PI*Math.atan(Math.tan(Math.max(0,brow-feet)*.5)/(Ue?.53:.67));
+    fov=It.lerp(fov,Math.min(80,Math.max(39-10*far,fit)),frame);
   }
   const crown=Math.atan2(at.y+1.25-eye.y,distance);
   const half=Math.atan(Math.tan(fov*Math.PI/360)*(.56+.035*s.sky));
@@ -6378,7 +6383,7 @@ _traceBeam(shot,origin){
     const knot=mesh.userData.bossPart==='nape';
     if(knot&&!behind)continue;
     const {height=0,radiusTop,radius:r}=mesh.geometry.parameters;
-    const reach=radius+(knot?boss.knotRadius:boss.phase===3?Math.max(.13,(radiusTop||r)*.06):radiusTop||r);
+    const reach=radius+(knot?boss.knotRadius:boss.phase===3?Math.max(.13*knightScale,(radiusTop||r)*knightUnit):radiusTop||r);
     mesh.localToWorld(a.set(0,-height/2,0));
     mesh.localToWorld(b.set(0,height/2,0));
     const d=ray.distanceSqToSegment(a,b,near,body);
@@ -14096,7 +14101,7 @@ for(const mode of ["entry","rise","tide","fall"]){
   if(mode==="tide"||mode==="fall"){
    finishRise(yt);
    if(mode==="fall"){
-    yt.knightDress58=deepKnight58(yt,null);yt.knightDress58(45);yt.root.position.set(0,0,-3);yt.root.scale.setScalar(.060);yt.phase=3;
+    yt.knightDress58=deepKnight58(yt,null);yt.knightDress58(45);yt.root.position.set(0,0,-3);yt.root.scale.setScalar(knightUnit);yt.phase=3;
     Z.body.position.set(-.42,.856,1.2);Z.mesh.position.copy(Z.body.position)
    }
   }
@@ -16160,7 +16165,7 @@ function focus(rad){
  const w=n=>b[n].getWorldPosition(P()),at=(c,x,y,z)=>c.clone().add(P(x,y,z));
  function draw(t){
   const s=(a,z)=>It.smoothstep(t,a,z),g=(a,z)=>Math.exp(-(((t-a)/z)**2));
-  const small=t>=20.72,unit=small?.060:1-.095*s(9.11,13.67),windup=s(6.22,12.54),fold=s(1.4,5.7),shock=g(21.75,.62);
+  const small=t>=20.72,unit=small?knightUnit:1-.095*s(9.11,13.67),windup=s(6.22,12.54),fold=s(1.4,5.7),shock=g(21.75,.62);
   const ascend=1-s(23.23,25.61),lift=s(33.53,35.96),spread=s(36.3,38.78)-s(39,41.69);
   const step=s(39.64,40.32)+s(40.51,41.26),l=g(39.98,.25),r=g(40.92,.26);
   root.scale.setScalar(unit);root.visible=t<14.75||small;
@@ -16270,13 +16275,17 @@ function focus(rad){
     const from=P(5.22-.33*u,1.05+.26*u,-1.46-1.87*u),to=P(-.34,1.03,-2.62);
     set(from.lerp(P(-1.26,2.25,6.15),v58),to.lerp(P(-.68,1.34,.7),v58),58+(oldFov-58)*v58,.66*(1-v58))
   }
+  // Preserve the framing of the authored close-ups, including the eye and blade.
+  if(t>=23.25&&t<41.5){
+    if(stage&&t<26.25)eye.z+=stage.shift;
+    eye.sub(aim).multiplyScalar(knightScale).add(aim)
+  }
   if(stage){
     const pl=hero.position,delta=pl.clone().sub(P(-1.46,.856,23.5));
     if(t>=4.25&&t<6.25)eye.add(delta);
     if(t>=21.375&&t<23.25){
       eye.add(delta);aim=pl.clone().add(P(.12,.92,-2.45));
     }
-    if(t>=23.25&&t<26.25)eye.z+=stage.shift;
     if(t>=41.5){
       const k=s(42.48,44),mid=pl.clone().lerp(root.position,.5);mid.y=1.11;
       const span=Math.abs(pl.z-root.position.z);
@@ -16327,7 +16336,7 @@ function tideStage58(boss,hero,live){
  const end=heroLocal.clone();end.y=oldH;
  // Leave enough room for the smaller knight to unfold even on a point-blank finisher.
  const landing=home.clone().addScaledVector(forward,Math.min(1.06,d-3.3));
- const obstruction=wallTrace(xi,home.clone().setY(1),landing.clone().setY(1),.44,.85);
+ const obstruction=wallTrace(xi,home.clone().setY(1.2),landing.clone().setY(1.2),knightClearance,1.2);
  if(obstruction)landing.lerpVectors(home,landing,Math.max(0,obstruction.t-.06));
  const shift=local(landing).z+5.94;
  const eyeSafe=(at,eye)=>{
@@ -16345,15 +16354,15 @@ function loadTide58(){
 }
 function armKnight58(boss){
  const life=Math.round(boss.maxHp*.30);
- Object.assign(boss,{phase:3,hp:life,maxHp:life,knotRadius:.49,isDead:false,rising:false,asleep:false,
+ Object.assign(boss,{phase:3,hp:life,maxHp:life,knotRadius:.49*knightScale,isDead:false,rising:false,asleep:false,
   attackType:'',state:'chase',stateTimer:0,flashTimer:0,open:0,stagger:0,ankleHit:false,air:0,
   sky57:null,bank:null,canBank:false,parried:false,guard:false,cycle:0,slowTimer:0,knotFlash:0,
   timing:null,counter:0,sideLaser:Object.assign(boss.sideLaser,{state:'idle',timer:5})});
- boss.root.visible=true;boss.root.scale.setScalar(.060);
+ boss.root.visible=true;boss.root.scale.setScalar(knightUnit);
  boss.root.updateMatrixWorld(true);boss.napeRing.visible=boss.napeMesh.visible=true;
  boss.napeMesh.scale.set(3.1,3.7,2.4);
  for(const {body,mesh} of boss.kinematicParts){
-    const old=body.shapes[0],r=It.clamp((old.radius||old.boundingSphereRadius)*.06,.127,.274);
+    const old=body.shapes[0],r=It.clamp((old.radius||old.boundingSphereRadius)*knightUnit,.127*knightScale,.274*knightScale);
     body.removeShape(old);body.addShape(new Vo(r));body.aabbNeedsUpdate=true;
     mesh.visible=true
  }
@@ -16448,7 +16457,7 @@ regentFace57.fragmentShader='uniform float lastVoice57;\n'+regentFace57.fragment
  const stage=(x,y,z)=>offset(x,y,z).add(foot);
  const finalPoint=stage(0,.18,0);
  const dress=boss.armor58||deepKnight58(boss,fx);
- const life=.06;
+ const life=knightUnit;
  root.scale.setScalar(life);
  boss.knightWings58=0;
  const pool=new H(new Ee(1.82,1.82),new Tt({map:boss.vfx.glowTex,color:0xff377b,transparent:true,blending:ue,depthWrite:false,toneMapped:false,opacity:0}));
@@ -16487,8 +16496,8 @@ regentFace57.fragmentShader='uniform float lastVoice57;\n'+regentFace57.fragment
    });
    air.traverse(o=>{
      if(o.material?.vertexShader)o.material.vertexShader=o.material.vertexShader
-       .replace("view.xy+=size*","view.xy+=.06*size*")
-       .replace("smoothstep(1.,4.,-view.z)","smoothstep(.06,.24,-view.z)")
+       .replace("view.xy+=size*",`view.xy+=${life}*size*`)
+       .replace("smoothstep(1.,4.,-view.z)",`smoothstep(${life},${4*life},-view.z)`)
    });
    return ash
  }
@@ -16531,6 +16540,9 @@ regentFace57.fragmentShader='uniform float lastVoice57;\n'+regentFace57.fragment
  }
  function frame(tag,eye,target,fov){
   const width=Math.max(1,1.22/Math.max(.38,camera.aspect));
+  if(tag==="portrait"||tag==="waist"||tag==="knees"||tag==="ash"){
+   eye.sub(target).multiplyScalar(knightScale).add(target)
+  }
   const safe=lens(tag,eye,target);
   const fit=eye.distanceTo(target)/Math.max(.03,safe.distanceTo(target));
   camera.near=.019;camera.position.copy(safe);camera.lookAt(target);
@@ -16617,7 +16629,7 @@ regentFace57.fragmentShader='uniform float lastVoice57;\n'+regentFace57.fragment
    if(side){
     here.copy(profile(side,press));here.y+=shock*Math.sin(44*t);
     gaze.copy(center);gaze.y+=.36*(witness.y-.875)-.12*press+shock*Math.cos(44*t);
-    const height=Math.max(1.34+.66*Math.abs(witness.y-.875),(.6*range+.58)/camera.aspect);
+    const height=Math.max(1.34*knightScale+.66*Math.abs(witness.y-.875),(.6*range+.58)/camera.aspect);
     frame("pair",here,gaze,2*Math.atan(height/here.distanceTo(gaze))*180/pi);
    }else if(t<3.43){
     const u=step(2.4,3.52);
@@ -16961,7 +16973,7 @@ function winterEffects59(boss){
         clamp(.11+.31*sliver+.2*seam+.41*ring+.33*rim,0.,1.));
      gl_FragColor=vec4(c,opacity*strength);
    }`,3);
- shell.visible=false;
+ shell.scale.setScalar(knightScale);shell.visible=false;
  // A single batch per family. The facets use vertex-local IDs so the
  // shader can move every shard without per-particle buffer uploads.
  function jewels(n,cast){
@@ -17076,7 +17088,7 @@ function knightLane58(b,from,goal,reach,over=0){
  if(d.lengthSq()<.0001)d.set(Math.sin(b.yaw),0,Math.cos(b.yaw));
  const edge=Math.max(38,(b.gameWorld.arenaRadius??82)-1);
  const end=d.setLength(Math.min(reach,d.length()+over)).add(a).clampScalar(-edge,edge);
- const hit=wallTrace(b.gameWorld,a.clone().setY(3.65),end.clone().setY(3.65),.55,3.65);
+ const hit=wallTrace(b.gameWorld,a.clone().setY(3.65),end.clone().setY(3.65),knightClearance,3.65);
  if(hit)end.lerpVectors(a,end,Math.max(0,hit.t-.005));
  return end
 }
@@ -17234,7 +17246,7 @@ function knightTick58(b,h,dt,clock,shake){
    // Sidestep a blocked approach and change direction if that shoulder is
    // blocked too. Each stride sweeps the entire standing body.
    const facing=new A(Math.sin(b.yaw),0,Math.cos(b.yaw));
-   const edge=wallTrace(b.gameWorld,p.clone().setY(3.65),q.clone().setY(3.65),.55,3.65);
+   const edge=wallTrace(b.gameWorld,p.clone().setY(3.65),q.clone().setY(3.65),knightClearance,3.65);
    const clear=!edge;
    if(!f.grace && (distance>3.1||!clear)){
      const a=p.clone().setY(1.2),v=facing.clone().multiplyScalar(clear?1:.33);
@@ -17247,7 +17259,7 @@ function knightTick58(b,h,dt,clock,shake){
      const len=step*(!clear?12:distance>10?(hard?19:16):6);
      const limit=Math.max(38,(b.gameWorld.arenaRadius??82)-1);
      const end=a.clone().addScaledVector(v,len).clampScalar(-limit,limit);
-     wallSlide(b.gameWorld,a,end,null,.55,1.2);
+     wallSlide(b.gameWorld,a,end,null,knightClearance,1.2);
      const moved=end.distanceTo(a);
      if(moved<len*.2)f.wallSide=-(f.wallSide||f.sign);
      p.copy(end).y=0;f.step+=step*15;f.walk+=step;pose.pace=Math.min(1,moved/(.001+dt*5))
