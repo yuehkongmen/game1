@@ -5660,7 +5660,7 @@ function wallTrace(stage,a,b,r,half=r){
      if(leave<enter||leave<0)break
    }
    if(enter< -1e-7||leave<enter||leave<0||enter>minT)continue;
-   first={t:Math.max(0,enter),nx,ny,nz};minT=first.t
+   first={t:Math.max(0,enter),nx,ny,nz,wall:w};minT=first.t
  }
  return first
 }
@@ -15916,6 +15916,7 @@ function seraphMantle59(k){
    const lift=combat?unit(boss.knightWings58||0):ramp(36.94,39.53)-ramp(39.82,43.6);
    const grow=combat?1:ramp(36.17,38.94);
    const open=.445+.555*lift;
+   const beat=combat&&!dying?(boss.winterPose59?.beat||0):0;
    for(const {base,fan,tail,side} of fans){
      base.visible=grow>.0005;
      if(!base.visible)continue;
@@ -15923,13 +15924,13 @@ function seraphMantle59(k){
      base.scale.set(side*grow*reach,grow*(.886+.114*lift),grow*reach);
      const wind=sin(2.17*t+.24*side);
      base.rotation.order='YXZ';
-     base.rotation.y=side*(1.14-.93*open+.054*wind);
-     base.rotation.z=side*(-.95+1.13*open+.044*wind);
+     base.rotation.y=side*(1.14-.93*open+.054*wind+.21*beat);
+     base.rotation.z=side*(-.95+1.13*open+.044*wind+.31*beat);
      base.rotation.x=.28-.48*open;
      fan.rotation.y=-.22+.17*open+.057*sin(2.26*t-.6);
-     fan.rotation.z=-.31+.36*open+.074*sin(2.03*t-.47);
+     fan.rotation.z=-.31+.36*open+.074*sin(2.03*t-.47)+.21*beat;
      tail.rotation.y=-.15+.38*open;
-     tail.rotation.z=.45+.07*open+.1*sin(t*2.29+.26*side);
+     tail.rotation.z=.45+.07*open+.1*sin(t*2.29+.26*side)-.12*beat;
    }
    const f=boss.knightAI58;
    const calling=f?.mode==='lift'&&boss.attackType==='echo58'?ease((f.age-.29)/.35)
@@ -16950,7 +16951,7 @@ regentFace57.fragmentShader='uniform float lastVoice57;\n'+regentFace57.fragment
  }
  // The shot uses the last rendered combat transforms. The knight can fall out
  // of a dive, but all the way down the contact point stays under his feet.
- const foot=root.position.clone().setY(0),altitude=Math.max(0,root.position.y);
+ const foot=root.position.clone().setY(knightFloor73(boss.gameWorld,root.position)),altitude=Math.max(0,root.position.y-foot.y);
  const witness=hero.position.clone(),axis=witness.clone().sub(foot).setY(0);
  const range=axis.length(),yaw0=root.rotation.y;
  const yaw=range>.01?Math.atan2(axis.x,axis.z):yaw0;
@@ -16963,7 +16964,7 @@ regentFace57.fragmentShader='uniform float lastVoice57;\n'+regentFace57.fragment
  root.scale.setScalar(life);
  boss.knightWings58=0;
  const pool=new H(new Ee(1.82,1.82),new Tt({map:boss.vfx.glowTex,color:0xff377b,transparent:true,blending:ue,depthWrite:false,toneMapped:false,opacity:0}));
- pool.rotation.x=-pi/2;pool.position.set(finalPoint.x,.069,finalPoint.z);knot.userData.shade=pool;
+ pool.rotation.x=-pi/2;pool.position.set(finalPoint.x,foot.y+.069,finalPoint.z);knot.userData.shade=pool;
  scene.add(fx,knot,pool);
  const here=v(),gaze=v(),wind=windWake(fx),landingPoint=stage(0,.042,.21);
  let ash=null;
@@ -17014,7 +17015,7 @@ regentFace57.fragmentShader='uniform float lastVoice57;\n'+regentFace57.fragment
  const center=stage(0,.98,range*.5),actor=stage(0,.96,0);
  const clear=(from,to)=>!wallTrace(xi,from,to,.108);
  const profile=(side,u)=>stage(side*(4.28-.36*u),1.36-.5*u,range*.5+.66+.27*u);
- const side=range>1.12&&range<Math.min(6.65,camera.aspect*3.95)&&Math.abs(witness.y-.875)<.85&&clear(actor,witness)
+ const side=range>1.12&&range<Math.min(6.65,camera.aspect*3.95)&&Math.abs(witness.y-foot.y-.875)<.85&&clear(actor,witness)
    ?[1,-1].find(s=>[0,.5,1].every(u=>{
      const at=profile(s,u);
      return clear(witness,at)&&clear(actor,at)&&clear(center,at)
@@ -17067,7 +17068,7 @@ regentFace57.fragmentShader='uniform float lastVoice57;\n'+regentFace57.fragment
   const blow=Math.exp(-Math.abs(t-3.84)*6.7);
   // The boss loses balance, hits the floor on both knees, then folds over.
   boss._resetBoneRotations();
-  root.position.y=altitude*(1-step(0,1.65));
+  root.position.y=foot.y+altitude*(1-step(0,1.65));
   root.rotation.set(0,yaw0+turn*step(0,2.33),0);
   b.pelvis.position.set(.18*Math.sin(2.4*t)*(1-drop),13.5-drop*7.04-.18*blow,-.15-drop*.34);
   for(const side of ['L','R']){
@@ -17121,7 +17122,7 @@ regentFace57.fragmentShader='uniform float lastVoice57;\n'+regentFace57.fragment
    light.position.copy(t<5?head:knot.position).add(offset(.05,.1,t<5?.42:-.19));
    light.distance=1.2;light.intensity=t<5?.084+blow*.087:.014+.055*burst+.019*(1-fall);
   }
-  if(t>=10.65&&!ring){ring=true;ut.playSparkle(.82);boss.vfx.spawnShockwave(v(finalPoint.x,.08,finalPoint.z),0xff92ae,.86)}
+  if(t>=10.65&&!ring){ring=true;ut.playSparkle(.82);boss.vfx.spawnShockwave(v(finalPoint.x,foot.y+.08,finalPoint.z),0xff92ae,.86)}
   if(t<2.45){
    const u=step(-.14,1.41)*.82+.18*step(1.44,2.68);
    frame("portrait",here.copy(head).add(offset(.37-.23*u,.056-.096*u,.721-.115*u,root.rotation.y)),
@@ -17130,8 +17131,8 @@ regentFace57.fragmentShader='uniform float lastVoice57;\n'+regentFace57.fragment
    const press=step(2.33,4.78),shock=calm?0:.027*blow;
    if(side){
     here.copy(profile(side,press));here.y+=shock*Math.sin(44*t);
-    gaze.copy(center);gaze.y+=.36*(witness.y-.875)-.12*press+shock*Math.cos(44*t);
-    const height=Math.max(1.34*knightScale+.66*Math.abs(witness.y-.875),(.6*range+.58)/camera.aspect);
+    gaze.copy(center);gaze.y+=.36*(witness.y-foot.y-.875)-.12*press+shock*Math.cos(44*t);
+    const height=Math.max(1.34*knightScale+.66*Math.abs(witness.y-foot.y-.875),(.6*range+.58)/camera.aspect);
     frame("pair",here,gaze,2*Math.atan(height/here.distanceTo(gaze))*180/pi);
    }else if(t<3.43){
     const u=step(2.4,3.52);
@@ -17309,7 +17310,7 @@ function knightMarks58(b){
  return {group,disc,thread,ghost,hide,opening,
    showOpening(){
      const elapsed=knightBreakDuration(b)-b.stateTimer;
-     opening.position.copy(b.root.position).y=.12;
+     opening.position.copy(b.root.position);opening.position.y+=.12;
      opening.rotation.y=b.yaw;
      crest.sweep.value=calmFlight.matches?1:seaEase(elapsed/.46);
      crest.fade.value=seaEase(elapsed/.10)*seaEase(b.stateTimer/knightRiseTime);
@@ -17607,6 +17608,12 @@ function knightPose58(b,f,t,dt,pose){
  const {pace,load,swing,slip,cast,rest,down,sign,twirl}=pose;
  const step=f.step,beat=sin(step)*pace;
  const lift=Math.max(air,cast),press=rest+.42*load;
+ const chasing=f.mode==='hunt73',flying=chasing||f.mode==='aim73'||f.mode==='rush73';
+ if(flying){
+   const flap=chasing?1:f.mode==='aim73'?.49:.16;
+   pose.beat=flap*air*(.81*sin(10.3*t)+.19*sin(20.6*t+.53));
+   if(calmFlight.matches)pose.beat*=.54
+ }
  const lean=.09+.14*pace+.31*rest+.65*down+.53*slip-.22*load+.022*sin(3*t);
  r.pelvis.rotation.y=.12*beat+.23*sign*(load-swing);
  r.spine.rotation.x=.44*lean;r.chest.rotation.x=.56*lean;
@@ -17646,6 +17653,53 @@ function knightPose58(b,f,t,dt,pose){
  b.knightDress58(44+t);
  gearFlash59(b,dt,t,pose)
 }
+// Knight root is at the feet. Use a swept torso for both vertical and horizontal movement.
+function knightFloor73(stage,p){
+ if(p.y<=.001)return 0;
+ const here=p.clone();here.y+=1.21;
+ const hit=wallTrace(stage,here,here.clone().setY(1.19),knightClearance,1.2);
+ return hit&&hit.ny>.5?It.clamp(here.y-(here.y-1.19)*hit.t-1.2,0,p.y):0
+}
+function knightAirStep73(b,center,to){
+ const max=Math.max(38,(b.gameWorld.arenaRadius??82)-1);
+ to.x=It.clamp(to.x,-max,max);to.z=It.clamp(to.z,-max,max);
+ to.y=Math.max(1.2,to.y);
+ wallSlide(b.gameWorld,center,to,null,knightClearance,1.2);
+ b.root.position.copy(to);b.root.position.y=Math.max(0,to.y-1.2)
+}
+// Fly over reachable roofs. For a taller obstacle take the nearer corner
+// and keep the chosen side until the path around that face clears.
+function knightRoute73(b,f,here,goal,dt){
+ const stage=b.gameWorld;
+ const hit=wallTrace(stage,here,goal,knightClearance,1.2);
+ if(!hit){f.around=null;f.obstructed=0;return goal}
+ const w=hit.wall,ceiling=w.y+w.h*.5+1.73;
+ if(hit.ny>0){
+   goal.y=Math.max(goal.y,here.y,ceiling);
+   return goal
+ }
+ if(hit.ny<0){
+   // Move sideways out from under a canopy before climbing.
+   const a=w.x-here.x,z=w.z-here.z,r=Math.hypot(a,z);
+   return new A(here.x-(r>.01?a/r:1)*6,here.y,here.z-(r>.01?z/r:0)*6)
+ }
+ f.obstructed=(f.obstructed||0)+dt;
+ if(ceiling<=Math.max(here.y,goal.y)+10||f.obstructed>2.4){
+   goal.y=Math.max(goal.y,ceiling);
+   return goal
+ }
+ const tx=-hit.nz,tz=hit.nx;
+ if(f.around!==w||tx!==f.tx||tz!==f.tz){
+   f.around=w;f.tx=tx;f.tz=tz;
+   const side=tx*(here.x+goal.x-2*w.x)+tz*(here.z+goal.z-2*w.z);
+   f.bankSide=side>0?1:-1
+ }
+ const x=here.x-w.x,z=here.z-w.z;
+ const halfX=Math.abs(tx*w.c-tz*w.s)>.5?w.w*.5:w.d*.5;
+ const shift=f.bankSide*(halfX+knightClearance+.94)-tx*x-tz*z;
+ const ahead=Math.max(0,Math.hypot(goal.x-here.x,goal.z-here.z)*hit.t-.96);
+ return new A(here.x+tx*shift-hit.nx*ahead,goal.y,here.z+tz*shift-hit.nz*ahead)
+}
 function knightTick58(b,h,dt,clock,shake){
  if(!h||b.isDead||b.phase!==3){cleanupKnight58(b);return false}
  const f=b.knightAI58??={fx:knightMarks58(b),mode:'ready',age:0,step:0,sign:1,index:0,
@@ -17662,21 +17716,21 @@ function knightTick58(b,h,dt,clock,shake){
  const enter=(mode)=>{f.mode=mode;f.age=0;f.fired=f.hit=false};
  const slash=(r,at)=>{
    f.slash=0;f.origin=at.clone();f.radius=r;f.side=f.sign;f.angle=b.yaw;
-   b.vfx.spawnHitBurst(at.clone().setY(.5),0xb8faff,9);
+   b.vfx.spawnHitBurst(at.clone().add(new A(0,.5,0)),0xb8faff,9);
  };
- const release=duration=>{
+ const release=(duration,aloft=false)=>{
    b.state='chase';b.open=b.restTime=duration;
-   b.attackType='';b.timing=null;p.y=0;f.walk=0;
+   b.attackType='';b.timing=null;if(!aloft)p.y=0;f.walk=0;
    f.sign=-f.sign;enter('recover');fx.hide()
  };
  function recoil(){
-   f.fall=p.y;f.slash=1;fx.hide();b.timing=null;b.attackType='';b.open=0;
+   f.fall=p.y;f.floor=knightFloor73(b.gameWorld,p);f.slash=1;fx.hide();b.timing=null;b.attackType='';b.open=0;
    if(!(b.stateTimer>0)||b.stateTimer>4)b.stateTimer=knightBreakDuration(b);
    enter('down');cue('break')
  }
- function strike(at,damage,reach,close){
+ function strike(at,damage,reach,close,aerial=false){
    if(f.hit||q.y>reach||h.isDead)return;
-   if(wallTrace(b.gameWorld,at.clone().setY(1.1),q,.07))return;
+   if(!aerial&&wallTrace(b.gameWorld,at.clone().setY(1.1),q,.07))return;
    f.hit=true;
    const knock=q.clone().sub(at).setY(.47).normalize().multiplyScalar(close?11:14);
    b.parried=false;
@@ -17684,11 +17738,146 @@ function knightTick58(b,h,dt,clock,shake){
    if(b.parried){
      b.parried=false;b.ankleHit=true;b.air=0;
      if(b.state!=='stagger')b._enterStagger();
-     if(b.state==='stagger')recoil();else release(2.15)
+     if(b.state==='stagger')recoil();else release(2.15,aerial)
    }
  }
  function mark(text,left,risk){
    b.timing={text,left:Math.max(0,left)/speed,risk}
+ }
+ // A blue thread follows visible movement. Once it turns red the saved
+ // segment is final, even if the player reverses, dodges or drops a floor.
+ function launch73(raid=false){
+   const grounded=p.y<.18;
+   f.raid=raid;
+   // Keep a visible angle of approach, even when the mage is directly overhead.
+   f.bearing=distance>1?Math.atan2(p.x-q.x,p.z-q.z):b.yaw+Math.PI+f.sign*.92;
+   f.obstructed=f.barrier=0;f.around=null;f.walk=0;
+   f.launch=grounded?.39:0;
+   b.state='telegraph';b.attackType='hunt73';enter('hunt73');
+   fx.hide();cue(grounded?'lift':'gather');
+   if(grounded)b.vfx.spawnShockwave(p.clone().setY(.17),0x64dcff,3.6)
+ }
+ function center73(){
+   const at=p.clone();at.y+=1.2;return at
+ }
+ function aim73(){
+   const vel=h.body?.velocity;
+   const lead=vel?new A(vel.x,vel.y,vel.z).multiplyScalar(f.bolt?.68:.62).clampLength(0,11):new A;
+   if(h.isGrounded)lead.y=0;
+   const dest=q.clone().add(lead);
+   dest.y=Math.max(.82,dest.y);
+   const cover=wallTrace(b.gameWorld,q,dest,.13);
+   if(cover)dest.lerpVectors(q,dest,Math.max(0,cover.t-.02));
+   if(!f.bolt){
+     const along=dest.clone().sub(f.source).setY(0);
+     if(along.lengthSq()>1)dest.addScaledVector(along.normalize(),2.22);
+     dest.y+=.4
+   }
+   const ray=dest.clone().sub(f.source);
+   f.target=ray.clampLength(0,f.bolt?43:26).add(f.source);
+   const barrier=wallTrace(b.gameWorld,f.source,f.target,.12);
+   if(barrier)f.target.lerpVectors(f.source,f.target,Math.max(0,barrier.t-.003))
+ }
+ function lock73(at,bolt){
+   f.bolt=bolt;f.source=at;f.swept=at.clone();f.landed=false;
+   f.hold=bolt?.43:.36;
+   f.wait=f.hold+(hard?.46:.57);f.width=bolt?1.89:2.38;
+   b.state='telegraph';b.attackType=bolt?'lance73':'swoop73';
+   enter('aim73');aim73();cue(bolt?'echo':'glide')
+ }
+ function hunt73(t){
+   turnTo(q,step*5.95);
+   if(t<f.launch){
+     pose.load=Math.sin(Math.PI*t/f.launch);
+     mark('展翼 · 即將追擊',f.launch-t,false);return
+   }
+   const at=center73(),high=q.y>3.45;
+   const reach=at.distanceTo(q),los=!wallTrace(b.gameWorld,at,q,.13);
+   const low=!high&&!f.raid&&distance<14&&los;
+   // A defender can abandon the roof. Return to ground moves after a real landing.
+   if(low&&p.y<.12&&knightFloor73(b.gameWorld,p)===0){
+     p.y=0;f.grace=.18;f.walk=0;f.barrier=0;
+     b.attackType='';b.state='chase';enter('ready');return
+   }
+   const canDive=los&&reach<17.5&&at.y>q.y+1.45;
+   const canCast=los&&reach<35&&Math.abs(at.y-q.y)<13;
+   const flight=t-f.launch;
+   const heightReady=!f.raid||at.y-q.y>6.9||flight>1.25;
+   if(flight>.22&&heightReady&&(distance>5.3||flight>.75)&&(canDive||canCast&&(f.nextBolt||t>2.1))){
+     const bolt=(canCast&&!f.raid&&!!f.nextBolt)||!canDive;
+     f.nextBolt=!bolt;lock73(at,bolt);return
+   }
+   const wing=f.bearing+f.sign*(f.raid?.66:.28);
+   const gap=low||flight>2.2&&!los?0:f.raid?10.8:7.7;
+   const goal=q.clone().add(new A(gap*Math.sin(wing),0,gap*Math.cos(wing)));
+   goal.y=low?1.2:Math.max(5.4,q.y+(f.raid?9.3:4.3)+.42*Math.sin(4*clock));
+   // If a building hides the target, close the last few metres above the roof.
+   const route=knightRoute73(b,f,at,goal,step);
+   const run=route.sub(at),up=run.y;
+   const boost=seaEase((t-f.launch)/.28);
+   run.y=0;run.clampLength(0,(hard?39:34)*step*boost);
+   const rise=step*boost*(hard?43:37);
+   run.y=It.clamp(up,-rise,rise);
+   const next=at.clone().add(run);
+   knightAirStep73(b,at,next);
+   pose.slip=.74*seaClamp(run.length()/(step*24+.001));
+   pose.load=.28*(1-boost);
+   mark('振翼追擊',Math.max(.05,(reach-15)/34),false)
+ }
+ function airTell73(t){
+   const tracking=t<f.hold;
+   if(tracking)aim73();
+   else if(!f.fired){f.fired=true;cue('gather')}
+   const u=seaClamp((t-f.hold)/(f.wait-f.hold));
+   const to=f.target,offset=to.clone();offset.y-=.62;
+   const danger=(f.source.distanceToSquared(to)<1e-9?to:new Ei(f.source,to).closestPointToPoint(q,true,new A)).distanceTo(q)<f.width;
+   turnTo(to,step*8);
+   fx.thread.show(f.source,to,.24+.18*u,clock,!tracking);
+   fx.disc.show(offset,f.width,u,clock,tracking,false,true);
+   pose.load=.54+.45*u;pose.cast=f.bolt?.68+.31*u:0;
+   mark(tracking?'鎖定高度 · 誘導出招':f.bolt?'天潮槍 · 橫移避開':'折翼斬 · 側閃',f.wait-t,!tracking&&danger);
+   if(t<f.wait)return;
+   f.span=It.clamp(f.source.distanceTo(to)/(f.bolt?66:51),.19,.54);
+   f.angle=b.yaw;f.side=f.sign;
+   enter('rush73');b.state='attack';cue(f.bolt?'dive':'slice');
+   if(!f.bolt)slash(f.width,p)
+ }
+ function airStrike73(t){
+   const k=seaClamp(t/f.span),u=f.bolt?k:seaEase(k),to=f.target;
+   const next=f.source.clone().lerp(to,u);
+   const last=f.swept;
+   let stop=false;
+   if(f.bolt){
+     const ghost=fx.ghost;ghost.visible=true;
+     ghost.position.copy(next);ghost.position.y-=.9;
+     ghost.scale.setScalar(1.04);ghost.rotation.set(1.1,f.angle,.2*f.side);
+     fx.thread.show(f.source,next,.44,clock,true);
+     pose.cast=1-.37*u
+   }else{
+     const desired=next.clone();
+     knightAirStep73(b,last,next);
+     stop=next.distanceToSquared(desired)>.04;
+     pose.cut=k;pose.swing=Math.sin(Math.PI*k);pose.twirl=f.side*2*Math.PI*u;
+     pose.slip=.88*pose.swing;
+     f.origin.copy(p);f.slash=.16*u
+   }
+   // Sweep the previous frame to the current one in XYZ. Walls block contact
+   // even when the target is within the radius on the other side of a roof.
+   const point=last.distanceToSquared(next)<1e-9?last:new Ei(last,next).closestPointToPoint(q,true,new A);
+   if(!f.hit&&point.distanceToSquared(q)<=f.width*f.width&&!wallTrace(b.gameWorld,point,q,.06)){
+     const hp=h.hp;
+     strike(point,f.bolt?23:29,Infinity,!f.bolt,true);
+     if(f.mode!=='rush73')return;
+     f.landed=h.hp<hp
+   }
+   last.copy(next);
+   if(k<1&&!stop)return;
+   cue('splash');shake?.(.17);
+   b.vfx.spawnHitBurst(next,0x74e7ff,16);
+   b.vfx.spawnShockwave(next,0x8deaff,f.width);
+   if(f.bolt)slash(f.width,next.clone().add(new A(0,-.85,0)));
+   if(p.y<.09&&knightFloor73(b.gameWorld,p)===0)p.y=0;
+   release((hard?.67:.85)+(f.landed?0:.53),true)
  }
  function glideLane(target){
    f.to=knightLane58(b,f.from,target,hard?34:30,3.55);
@@ -17696,6 +17885,7 @@ function knightTick58(b,h,dt,clock,shake){
    f.span=.19+.25*seaClamp(f.length/23)
  }
  function lockGlide(){
+   if(q.y>4.1)return launch73();
    b.state='telegraph';enter('glide');f.sign=-f.sign;
    f.from=p.clone().setY(0);f.y=p.y;glideLane(q);
    f.aiming=f.index===2;
@@ -17715,6 +17905,7 @@ function knightTick58(b,h,dt,clock,shake){
    }else cue('glide')
  }
  function lockSpin(){
+   if(q.y>4.1)return launch73();
    b.state='telegraph';enter('spin');
    f.wait=(f.index===0?.89:1.28)*(hard?.87:1);
    f.from=p.clone();f.to=knightLane58(b,p,q,Math.min(Math.max(distance-1.1,0),f.index===0?1.2:5.8));
@@ -17722,6 +17913,7 @@ function knightTick58(b,h,dt,clock,shake){
    cue(f.index===0?'glide':'double')
  }
  function lockEcho(){
+   if(q.y>4.1)return launch73();
    b.state='telegraph';enter('echo');cue('echo');
    f.wait=(f.index===0?1.16:f.index===1?.82:1.15)*(hard?.88:1);
    f.width=f.index===2?4.8:3.38;
@@ -17735,13 +17927,19 @@ function knightTick58(b,h,dt,clock,shake){
  const t=f.age;
  if(f.mode==='down'){
    b.stateTimer=Math.max(0,b.stateTimer-dt);
-   p.y=f.fall*(1-seaEase(t/.28));
+   p.y=It.lerp(f.fall,f.floor,seaEase(t/It.clamp((f.fall-f.floor)/62,.28,1.18)));
    pose.down=seaEase(t/.26)*seaEase(b.stateTimer/knightRiseTime);
    if(knightBroken(b))fx.showOpening();
    if(b.stateTimer<=0){b.state='chase';b.attackType='';f.walk=0;f.grace=.4;enter('ready')}
  }else if(f.mode==='recover'){
    pose.rest=seaEase((b.restTime-b.open)/.13)*seaEase(b.open/.31);
    if(b.open<=0){f.grace=.14;enter('ready')}
+ }else if(f.mode==='hunt73'){
+   hunt73(t)
+ }else if(f.mode==='aim73'){
+   airTell73(t)
+ }else if(f.mode==='rush73'){
+   airStrike73(t)
  }else if(f.mode==='ready'){
    f.grace=Math.max(0,f.grace-dt);
    turnTo(q,dt*4.77);
@@ -17750,6 +17948,14 @@ function knightTick58(b,h,dt,clock,shake){
    const facing=new A(Math.sin(b.yaw),0,Math.cos(b.yaw));
    const edge=wallTrace(b.gameWorld,p.clone().setY(3.65),q.clone().setY(3.65),knightClearance,3.65);
    const clear=!edge;
+   f.barrier=clear||f.grace?0:(f.barrier||0)+step;
+   if(p.y>.02||q.y>3.45||f.barrier>1.14){
+     if(!f.grace)launch73();
+     return finish()
+   }
+   if(!f.grace&&clear&&(f.order%4===2||distance>30&&f.order%2===0)){
+     f.order++;launch73(true);return finish()
+   }
    if(!f.grace && (distance>3.1||!clear)){
      const a=p.clone().setY(1.2),v=facing.clone().multiplyScalar(clear?1:.33);
      if(edge){
@@ -17769,7 +17975,6 @@ function knightTick58(b,h,dt,clock,shake){
    if(!f.grace&&clear&&(distance<25||f.walk>1.12)){
      f.index=0;
      let next=['glide58','tide58','echo58','glide58','echo58','tide58'][f.order%6];
-     if(q.y>5&&f.previous!=='echo58')next='echo58';
      if(next==='tide58'&&distance>6.4&&f.walk<.98)return finish();
      if(next==='tide58'&&distance>8)next=f.previous==='glide58'?'echo58':'glide58';
      f.previous=b.attackType=next;f.order++;
