@@ -166,6 +166,13 @@ body.touch #hud #trial-mark{font-size:10px}
 @media(max-width:680px){#night-route div{display:none}}
 #night-route strong{max-width:18vw;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 @media(min-width:1281px){#hud:has(#night-route:not([hidden])) #mini-help{top:calc(3vh + 128px)}}
+body.touch #hud #night-route{top:calc(var(--top) + 116px);left:calc(14px + env(safe-area-inset-left));right:auto;padding:0;background:none}
+body.touch #night-route div{display:none}
+body.touch #night-route canvas{width:clamp(45px,13vh,74px)}
+@media(orientation:portrait){
+ body.touch #hud #night-route{top:max(calc(var(--top) + 260px),38vh);right:calc(12px + env(safe-area-inset-right));left:auto}
+ body.touch #night-route canvas{width:clamp(52px,14vw,78px)}
+}
 </style>
 <style>
 #tpe[hidden],#tpe [hidden],.tpe-back[hidden]{display:none!important}
