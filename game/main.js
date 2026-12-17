@@ -19885,7 +19885,7 @@ function knightTick58(b,h,dt,clock,shake){
    if(barrier)f.target.lerpVectors(f.source,f.target,Math.max(0,barrier.t-.003))
  }
  function lock73(at,bolt){
-   f.bolt=bolt;f.source=at;f.swept=at.clone();f.landed=false;
+   f.bolt=bolt;f.source=at;f.swept=at.clone();f.landed=false;f.airCued=false;
    f.hold=bolt?.43:.36;
    f.wait=f.hold+(hard?.46:.57);f.width=bolt?1.89:2.38;
    b.state='telegraph';b.attackType=bolt?'lance73':'swoop73';
@@ -19931,20 +19931,43 @@ function knightTick58(b,h,dt,clock,shake){
    pose.load=.28*(1-boost);
    mark('振翼追擊',Math.max(.05,(reach-15)/34),false)
  }
+ // Project the player onto the remaining 3D path. The HUD predicts first
+ // contact with the swept radius, not launch or arrival at the far end.
+ function airWarning(from,progress,delay,elapsed,tracking){
+   const dx=f.target.x-from.x,dy=f.target.y-from.y,dz=f.target.z-from.z;
+   const x=q.x-from.x,y=q.y-from.y,z=q.z-from.z;
+   const len2=dx*dx+dy*dy+dz*dz,along=len2>1e-9?(x*dx+y*dy+z*dz)/len2:0;
+   const closest=seaClamp(along),r2=f.width*f.width;
+   const danger=(x-closest*dx)**2+(y-closest*dy)**2+(z-closest*dz)**2<=r2;
+   let arrival=f.span;
+   if(danger){
+     const lateral=(x-along*dx)**2+(y-along*dy)**2+(z-along*dz)**2;
+     const entry=len2>1e-9?seaClamp(along-Math.sqrt(Math.max(0,r2-lateral)/len2)):0;
+     const u=seaClamp(progress+(1-progress)*entry);
+     // The lance travels linearly. The diving knight uses smoothstep.
+     arrival=f.span*(f.bolt?u:.5-Math.sin(Math.asin(1-2*u)/3))
+   }
+   const left=delay+arrival-elapsed;
+   const name=f.bolt?'天潮槍':'折翼斬';
+   const action=!danger?'線外':f.bolt?'橫移避開':'側閃';
+   mark(tracking?'鎖定高度 · 誘導出招':name+' · '+action,left,!tracking&&danger);
+   if(!tracking&&danger&&!f.airCued&&left<=.30*speed){
+     f.airCued=true;cue('edge')
+   }
+ }
  function airTell73(t){
    const tracking=t<f.hold;
    if(tracking)aim73();
    else if(!f.fired){f.fired=true;cue('gather')}
    const u=seaClamp((t-f.hold)/(f.wait-f.hold));
    const to=f.target,offset=to.clone();offset.y-=.62;
-   const danger=(f.source.distanceToSquared(to)<1e-9?to:new Ei(f.source,to).closestPointToPoint(q,true,new A)).distanceTo(q)<f.width;
+   f.span=It.clamp(f.source.distanceTo(to)/(f.bolt?66:51),.19,.54);
    turnTo(to,step*8);
    fx.thread.show(f.source,to,.24+.18*u,clock,!tracking);
    fx.disc.show(offset,f.width,u,clock,tracking,false,true);
    pose.load=.54+.45*u;pose.cast=f.bolt?.68+.31*u:0;
-   mark(tracking?'鎖定高度 · 誘導出招':f.bolt?'天潮槍 · 橫移避開':'折翼斬 · 側閃',f.wait-t,!tracking&&danger);
+   airWarning(f.source,0,Math.max(0,f.wait-t),0,tracking);
    if(t<f.wait)return;
-   f.span=It.clamp(f.source.distanceTo(to)/(f.bolt?66:51),.19,.54);
    f.angle=b.yaw;f.side=f.sign;
    enter('rush73');b.state='attack';cue(f.bolt?'dive':'slice');
    if(!f.bolt)slash(f.width,p)
@@ -19958,7 +19981,6 @@ function knightTick58(b,h,dt,clock,shake){
      const ghost=fx.ghost;ghost.visible=true;
      ghost.position.copy(next);ghost.position.y-=.9;
      ghost.scale.setScalar(1.04);ghost.rotation.set(1.1,f.angle,.2*f.side);
-     fx.thread.show(f.source,next,.44,clock,true);
      pose.cast=1-.37*u
    }else{
      const desired=next.clone();
@@ -19978,8 +20000,15 @@ function knightTick58(b,h,dt,clock,shake){
      f.landed=h.hp<hp
    }
    last.copy(next);
-   if(k<1&&!stop)return;
-   cue('splash');shake?.(.17);
+   if(k<1&&!stop){
+     if(!f.hit){
+       // Only the path ahead can still hurt. Reuse the targeting thread.
+       fx.thread.show(next,to,calmFlight.matches?.19:.36,clock,true);
+       airWarning(next,u,0,t,false)
+     }
+     return
+   }
+   cue('splash');if(!calmFlight.matches)shake?.(.17);
    b.vfx.spawnHitBurst(next,0x74e7ff,16);
    b.vfx.spawnShockwave(next,0x8deaff,f.width);
    if(f.bolt)slash(f.width,next.clone().add(new A(0,-.85,0)));
