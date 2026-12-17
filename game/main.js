@@ -427,6 +427,8 @@ Object.assign(Sound58.score,{
  knight_glide:[['rush',.68,1.28],['edge',.36,.78,.084],['feathers',.47,.82]],
  knight_slice:[['cut',.91,1.13],['edge',.49,1.11,.043],['splash',.51,1.55,.052]],
  knight_spin:[['swish',.94,.71,0,-.42],['surge',.89,1.52],['clang',.42,.62,.098,.43]],
+ knight_backflow:[['pressure',.59,.78],['pearl',.47,.82,.14]],
+ knight_edge:[['edge',.78,1.36],['rush',.49,1.65,.016]],
  knight_double:[['cut',.96,.89,0,.47],['splash',.83,.9,.089,-.42],['earth',.77,1.44,.09]],
  knight_echo:[['pearl',.67,1.23],['crystal',.43,.66,.047],['feathers',.57,1.52,.13]],
  knight_dive:[['rush',.86,1.45],['pearl',.48,.78],['edge',.37,1.17,.082]],
@@ -16841,6 +16843,7 @@ function winterBlade59(k){
    matrix.makeBasis(across,dir,face);grip.quaternion.setFromRotationMatrix(matrix);
    grip.rotateY(-.20+.18*sin(4.7*t)+.29*swing);
    tide.value=t;fill.value=shot?1.33*ease((t-33.07)/2.47):1.33;surge.value=fallen?.03:lift*.79+swing*.62+.36*cast+.25*twirl;
+   if(f.edge&&!fallen)surge.value+=f.edge*(calmFlight.matches?.11:.37);
    heart.emissiveIntensity=fallen?.16:.21+.91*ease(fill.value*2.1)+.46*surge.value+.092*sin(t*3.9);
    root.updateWorldMatrix(false,true)
  }
@@ -19017,7 +19020,8 @@ function knightTick58(b,h,dt,clock,shake){
    f.wait=(f.index===0?.89:1.28)*(hard?.87:1);
    f.from=p.clone();f.to=knightLane58(b,p,q,Math.min(Math.max(distance-1.1,0),f.index===0?1.2:5.8));
    f.width=f.index===0?4.15:5.26;
-   cue(f.index===0?'glide':'double')
+   f.edgeCued=false;
+   cue(f.index===0?'glide':'backflow')
  }
  function lockEcho(){
    if(q.y>4.1)return launch73();
@@ -19147,13 +19151,22 @@ function knightTick58(b,h,dt,clock,shake){
    p.lerpVectors(f.from,f.to,flight);
    const swing=seaEase((t-f.wait+.16)/.45);
    pose.twirl=f.sign*Math.PI*2*swing;
-   pose.cut=swing;pose.load=Math.sin(k*Math.PI);pose.swing=Math.sin(swing*Math.PI);
+   // The return stroke holds the raised sword longer. Both cuts have
+   // the same final tell, driven by combat time so hit-stop pauses it.
+   const left=f.wait-t,lead=.30;
+   const raised=seaEase(t/Math.min(.62,f.wait-lead));
+   pose.cut=swing;pose.load=raised*seaEase(left/.22);pose.swing=Math.sin(swing*Math.PI);
+   pose.edge=seaEase((lead-left)/.12)*seaEase((left+.12)/.21);
    pose.slip=.49*Math.sin(flight*Math.PI);
    if(t<f.wait){
      fx.disc.show(f.to,f.width,k,clock);
-     mark(end?'回潮 · 第二拍延遲旋斬':'洋流旋斬 · 離開紅圈',f.wait-t,knightRange58(q,f.to,f.to)<f.width&&q.y<2.64)
+     if(!f.edgeCued&&left<=lead){f.edgeCued=true;cue('edge')}
+     const risk=knightRange58(q,f.to,f.to)<=f.width&&q.y<=2.64;
+     const action=f.edgeCued?(risk?'即將出刀':'圈外'):(end?'延遲蓄勢':'離開紅圈');
+     mark((end?'回潮 2/2 · ':'洋流旋斬 1/2 · ')+action,left,risk)
    }else if(!f.fired){
-     b.state='attack';f.fired=true;cue('spin');slash(f.width,p);shake?.(.23);
+     b.state='attack';f.fired=true;cue(end?'double':'spin');slash(f.width,p);
+     if(!calmFlight.matches)shake?.(.23);
      if(knightRange58(q,f.to,f.to)<=f.width)strike(p,end?32:24,2.64,true)
    }else if(t>=f.wait+.29){
      if(end)release(hard?1.51:2.18);
