@@ -114,6 +114,41 @@ body.touch #hud #trial-mark{font-size:10px}
  #end-screen .end-actions button{min-height:44px;padding:7px 15px;font-size:16px}
 }
 
+/* Keep the counter total clear of the contact and normal damage numbers. */
+.dmg-popup.riposte{
+  pointer-events:none;z-index:2;display:grid;justify-items:center;gap:1px;
+  font-family:Georgia,"Noto Serif TC",serif;color:#fff5c9;line-height:1;
+  font-size:clamp(28px,5vmin,42px);font-variant-numeric:tabular-nums;
+  text-shadow:0 2px 4px #140b06,0 0 8px #492209,0 0 17px #ffa72c70;
+  animation:counterMark 940ms ease-out forwards;
+}
+.dmg-popup.riposte small{
+  padding:4px 14px 6px;color:#ffde86;font-size:clamp(12px,1.7vmin,15px);letter-spacing:1px;
+  border-image:linear-gradient(90deg,transparent,#fadc8e,transparent) 1;border-bottom:1px solid;
+  background:linear-gradient(90deg,transparent,#120f13cc 19%,#100e16cc 81%,transparent);
+  text-shadow:0 1px 3px #000;
+}
+@keyframes counterMark{
+  0%{transform:translate(-50%,-50%) scale(.82)}
+  12%{transform:translate(-50%,-60%) scale(1.12)}
+  26%{transform:translate(-50%,-64%)}
+  66%{opacity:1}
+  100%{opacity:0;transform:translate(-50%,-104%)}
+}
+@media(prefers-reduced-motion:reduce){
+  .dmg-popup.riposte{animation:none;transform:translate(-50%,-50%)}
+}
+/* Leave the knight's weapon arm and the centre of the hit visible. */
+#crosshair.knight-target.boss-target{width:30px;height:30px;justify-content:center}
+#crosshair.knight-target.boss-target .ch-ring{
+  width:14px;height:14px;border-width:1px;box-shadow:0 0 4px #301802;
+  border-color:#ffe0a1;transform:none;
+}
+#crosshair.knight-target.boss-target .ch-label{
+  position:absolute;left:calc(100% + clamp(22px,6vmin,54px));top:28px;margin:0;
+  color:#fbeed7;text-shadow:0 1px 3px #09060b,0 0 4px #16131e;
+}
+#crosshair.knight-target.aim-left .ch-label{left:auto;right:calc(100% + clamp(22px,6vmin,54px))}
 </style>
 <style>
 #tpe[hidden],#tpe [hidden],.tpe-back[hidden]{display:none!important}
@@ -318,7 +353,7 @@ body .modal-backdrop .end-actions:has(.tpe-back:not([hidden]))>button{padding:10
  function load(name,next){
    if(fatal)return;
    var node=document.createElement('script');
-   node.src='./game/'+name+'.js?v=grace65';
+   node.src='./game/'+name+'.js?v=stroke66';
    node.onload=function(){if(!fatal)next()};
    node.onerror=function(){fail('FILE-'+name.toUpperCase(),'無法載入遊戲程式檔',netHint,false)};
    document.body.appendChild(node);
