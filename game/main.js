@@ -304,6 +304,7 @@ Sound58.score={
 };
 Object.assign(Sound58.score,{
  knight_lift:[['feathers',.77,.91],['pressure',.81,1.22],['pearl',.36,.92]],
+ knight_gather:[['pressure',.50,.84],['crystal',.32,.73,.045]],
  knight_glide:[['rush',.68,1.28],['edge',.36,.78,.084],['feathers',.47,.82]],
  knight_slice:[['cut',.91,1.13],['edge',.49,1.11,.043],['splash',.51,1.55,.052]],
  knight_spin:[['swish',.94,.71,0,-.42],['surge',.89,1.52],['clang',.42,.62,.098,.43]],
@@ -5658,19 +5659,53 @@ function frameCombat(hero,camera,at,lock,front,dt,shake){
   s.sky=ease(s.sky,climb,4.8);
   s.high=ease(s.high||0,hero.focusPart===3?1:0,9);
   const mix=s.weight*(1-seaEase(front*2))*(hero.dash?1-seaEase(Math.sin(Math.PI*hero.dash.k)*2):1);
-  s.active=mix>.002;
-  if(!s.active)return;
+  // The final opponent is human sized. Keep the original aim lens for
+  // projectiles and hooks, and frame the duel only on the display camera.
+  const knight=b.phase===3&&!b.isDead&&!b.rising;
+  if(knight){
+    const dx=b.root.position.x-at.x,dz=b.root.position.z-at.z;
+    const gap=Math.hypot(dx,dz);
+    const ahead=-(dx*Math.sin(hero.yaw)+dz*Math.cos(hero.yaw))/Math.max(.01,gap);
+    const facing=lock?1:seaEase((ahead-.65)/.28)*(1-seaEase((Math.abs(hero.pitch)-.32)/.5));
+    const room=(1-seaEase((at.y-3)/6))*(1-seaEase((hero.cam.dist-6)/4));
+    s.duel=ease(s.duel||0,room*facing,6);
+    s.far=ease(s.far||0,seaEase((gap-4)/19),4);
+  }else s.duel=0;
+  const duel=s.duel*(1-seaEase(front*2))*(hero.dash?1-seaEase(Math.sin(Math.PI*hero.dash.k)*2):1);
+  s.active=mix>.002||duel>.002;
+  if(!s.active){s.framedFov=null;return}
   const aim=s.aim;
   aim.position.copy(camera.position);aim.quaternion.copy(camera.quaternion);
   aim.fov=camera.fov;aim.aspect=camera.aspect;aim.updateProjectionMatrix();aim.updateMatrixWorld();
   const sy=Math.sin(hero.yaw),cy=Math.cos(hero.yaw),high=seaEase((hero.pitch+.04)/.66);
   const calm=calmFlight.matches;
+  const far=calm?.28:s.far||0;
+  // In free look preserve the player's heading and leave room below the
+  // reticle for the feet. Ease back to the normal view when looking away.
+  const free=duel*(1-mix)*seaEase((camera.position.distanceTo(at)-1.65)/1.5);
+  if(free>.001){
+    const peak=seaEase(b.root.position.y/4.8);
+    const tight=49-10*far+15*peak;
+    const tilt=Math.max(0,Math.atan2(hero.cam.height+.79,hero.cam.dist)-Math.atan(.57*Math.tan(tight*Math.PI/360)));
+    const gap=Math.hypot(b.root.position.x-camera.position.x,b.root.position.z-camera.position.z);
+    const headroom=Math.atan((Ue?.42:.67)*Math.tan(tight*Math.PI/360))-Math.atan2(b.root.position.y+1.9-camera.position.y,gap);
+    s.tilt=ease(s.tilt||0,It.clamp(headroom,-.07,tilt),15);
+    camera.position.x+=cy*.92*free;camera.position.z-=sy*.92*free;
+    camera.rotateY(.102*free);camera.rotateX(-s.tilt*free);
+    camera.fov=It.lerp(aim.fov,tight,free);
+  }
+  if(mix<=.002){settleKnightLens61(s,camera,duel,dt);camera.updateProjectionMatrix();return}
   const pull=calm?1:1.25*s.danger+4.45*s.sky;
   const near=seaEase((5.6-hero.cam.dist)/2.3);
-  const rear=hero.cam.dist+1.05+2.24*high+pull+.84*s.high;
+  const rear=It.lerp(hero.cam.dist+1.05+2.24*high+pull+.84*s.high,
+     Math.max(3.45,hero.cam.dist-.98)+1.28*far+1.01*high,duel);
   const skillBar=!Ue&&hero.heroType==="mage"?seaEase((1440-innerWidth)/320)*.19:0;
-  const offset=hero.cam.shoulder+rear*Math.min(.175+skillBar,(.15+skillBar*.6)*camera.aspect);
-  const lift=hero.cam.height+.52*high+.75*s.danger-1.15*s.sky-.32*s.high-.27*near*high;
+  const offset=It.lerp(hero.cam.shoulder+rear*Math.min(.175+skillBar,(.15+skillBar*.6)*camera.aspect),
+    Math.min(1.58+skillBar,.17*rear*camera.aspect),duel);
+  // On touch the name, health bar and attack caption occupy the top
+  // of the screen. Lower the shoulder while grounded to leave them clear.
+  const inset=Ue?duel*(1-high)*.42:0;
+  const lift=hero.cam.height+.52*high+.75*s.danger-1.15*s.sky-.32*s.high-.27*near*high-inset;
   const eye=at.clone().add(new A(sy*rear+cy*offset,lift,cy*rear-sy*offset));
   const from=at.clone();from.y+=.31;
   // Retract before a pillar or wall and damp the return into open space.
@@ -5688,7 +5723,15 @@ function frameCombat(hero,camera,at,lock,front,dt,shake){
   const extent=Math.hypot(boss.x-at.x,boss.z-at.z);
   const top=lock?Math.atan2(boss.y-eye.y,extent+distance):hero.pitch;
   const close=seaEase((20-extent)/16)*high;
-  const fov=Math.max(aim.fov,Math.min(96,68+7*high+4*s.danger+16*s.sky+14*close+10*s.high+5*near*high));
+  let fov=Math.max(aim.fov,Math.min(96,68+7*high+4*s.danger+16*s.sky+14*close+10*s.high+5*near*high));
+  // Protect the ground tell and the top of a jumping knight. Retract the
+  // zoom near a wall instead of clipping a shoulder into the camera.
+  const frame=duel*seaEase((distance-1.9)/1.55);
+  const brow=Math.atan2(b.root.position.y+1.9-eye.y,extent+distance);
+  if(frame>0){
+    const fit=360/Math.PI*Math.atan(Math.tan(Math.max(0,brow-feet)*.5)/(Ue?.50:.65));
+    fov=It.lerp(fov,Math.min(80,Math.max(43-11*far,fit)),frame);
+  }
   const crown=Math.atan2(at.y+1.25-eye.y,distance);
   const half=Math.atan(Math.tan(fov*Math.PI/360)*(.56+.035*s.sky));
   let pitch=Math.min(feet+half,It.lerp(hero.pitch,top,.58));
@@ -5703,16 +5746,30 @@ function frameCombat(hero,camera,at,lock,front,dt,shake){
     }
   }
   pitch=Math.max(crown-half,pitch);
+  if(frame>0)pitch=It.lerp(pitch,It.lerp(feet,brow,Ue?.60:.47),frame);
   s.pitch=ease(s.pitch??pitch,pitch,12);
   const point=eye.clone().add(new A(-sy*Math.cos(s.pitch),Math.sin(s.pitch),-cy*Math.cos(s.pitch)).multiplyScalar(30));
-  point.x-=cy*offset*.56;point.z+=sy*offset*.56;
+  const side=offset*It.lerp(.56,30/Math.max(6.6,extent+distance),frame);
+  point.x-=cy*side;point.z+=sy*side;
   camera.position.lerp(eye,mix);
   if(shake>.01&&!calm){
     camera.position.x+=Math.sin(li*94)*shake*.25*mix;
     camera.position.y+=Math.cos(li*82)*shake*.22*mix;
   }
-  camera.lookAt(point);camera.quaternion.slerp(aim.quaternion,1-mix);
-  camera.fov=It.lerp(aim.fov,fov,mix);camera.updateProjectionMatrix();camera.updateMatrixWorld();
+  const freeRotation=free>.001?camera.quaternion.clone():aim.quaternion;
+  camera.lookAt(point);camera.quaternion.slerp(freeRotation,1-mix);
+  camera.fov=It.lerp(camera.fov,fov,mix);
+  settleKnightLens61(s,camera,duel,dt);
+  camera.updateProjectionMatrix();camera.updateMatrixWorld();
+}
+// Leave space for a rising attack promptly, then close in slowly after
+// the pass. Limit the change even when the attack crosses the camera.
+function settleKnightLens61(s,camera,weight,dt){
+  if(weight<.002){s.framedFov=null;return}
+  const prev=s.framedFov??s.aim.fov;
+  const change=(camera.fov-prev)*(1-Math.exp(-dt*(camera.fov>prev?18:6)));
+  s.framedFov=prev+It.clamp(change,-80*dt,110*dt);
+  camera.fov=It.lerp(camera.fov,s.framedFov,seaEase(weight*3));
 }
 function alignSights(hero,camera,hit){
   const aim=controlLens(hero,camera);
@@ -16421,9 +16478,9 @@ function knightMarks58(b){
  b.scene.add(group);
  const disc=ba(group),thread=wa(group,1),ghost=new Ht;
  group.add(ghost);
- const u={extent:{value:0},radius:{value:0},charge:{value:0}};
+ const u={extent:{value:0},radius:{value:0},charge:{value:0},seeking:{value:0}};
  const lane=seaMesh(group,new Ee(2,2),u,tidePlaneVS,seaInk+`
-   varying vec2 st;uniform float extent,radius,charge;
+   varying vec2 st;uniform float extent,radius,charge,seeking;
    void main(){
      vec2 p=vec2(st.x*2.-1.,1.-st.y*2.)*vec2(radius,radius+extent);
      float d=length(vec2(p.x,max(0.,abs(p.y)-extent)));
@@ -16431,6 +16488,13 @@ function knightMarks58(b){
      float w=clamp(fwidth(d),.01,.15);
      float crest=stroke(d-radius+.075,.043,w);
      float halo=exp((d-radius)*4.);
+     // A quiet dashed guide can still turn. Solid red always means committed.
+     if(seeking>.5){
+       float dash=smoothstep(-.26,.26,cos((p.y+extent)*3.65));
+       float thread=stroke(p.x,.032,w);
+       gl_FragColor=vec4(.35,.82,1.,.044+.21*halo+.58*crest*dash+.43*thread*dash);
+       return;
+     }
      float flow=p.y+abs(p.x)*.86-charge*6.;
      float arrow=stroke(fract(flow/2.15)-.5,.03,w*.37)*(1.-smoothstep(.16,.68,abs(p.x)/radius));
      float beat=smoothstep(.62,1.,charge);
@@ -16500,7 +16564,8 @@ function knightMarks58(b){
  function hide(){disc.visible=thread.visible=ghost.visible=lane.visible=false}
  hide();
  return {group,disc,thread,ghost,hide,
-   line(from,to,radius,phase){
+   line(from,to,radius,phase,seeking=false){
+     u.seeking.value=seeking?1:0;
      let len=Math.hypot(to.x-from.x,to.z-from.z);
      lane.position.lerpVectors(from,to,.5).y=.13;
      lane.rotation.y=Math.atan2(to.x-from.x,to.z-from.z);
@@ -16873,14 +16938,29 @@ function knightTick58(b,h,dt,clock,shake){
  function mark(text,left,risk){
    b.timing={text,left:Math.max(0,left)/speed,risk}
  }
+ function glideLane(target){
+   f.to=knightLane58(b,f.from,target,hard?34:30,3.55);
+   f.length=f.from.distanceTo(f.to);
+   f.span=.19+.25*seaClamp(f.length/23)
+ }
  function lockGlide(){
    b.state='telegraph';enter('glide');f.sign=-f.sign;
-   f.from=p.clone().setY(0);f.to=knightLane58(b,p,q,hard?34:30,3.55);
-   f.y=p.y;f.wait=([.83,.72,1.04][f.index])*(hard?.85:1);
-   f.length=f.from.distanceTo(f.to);
-   f.span=.19+.25*seaClamp(f.length/23);
-   f.width=(f.index===2?2.78:2.18)+(hard?.21:0);
-   cue('glide')
+   f.from=p.clone().setY(0);f.y=p.y;glideLane(q);
+   f.aiming=f.index===2;
+   f.hold=f.aiming?(hard?.36:.40):0;
+   f.wait=f.aiming?f.hold+(hard?.74:.88):[.83,.72][f.index]*(hard?.85:1);
+   f.width=(f.aiming?2.78:2.18)+(hard?.21:0);
+   if(f.aiming){
+     // The last stroke can turn within a cone, never extend its reach.
+     // Limit movement at long range as well as during a close pass.
+     f.range=Math.hypot(q.x-p.x,q.z-p.z);
+     f.heading=f.range>.01?Math.atan2(q.x-p.x,q.z-p.z):b.yaw;
+     f.cone=Math.min(Math.PI/4,4.6/Math.max(1,f.range));
+     f.adjust=0;f.damaged=false;
+     fx.line(f.from,f.to,f.width,0,true);
+     mark('掠潮 3/3 · 蓄勢追蹤',f.wait,false);
+     cue('gather')
+   }else cue('glide')
  }
  function lockSpin(){
    b.state='telegraph';enter('spin');
@@ -16949,27 +17029,44 @@ function knightTick58(b,h,dt,clock,shake){
    pose.load=.88*Math.sin(u*Math.PI);p.y=f.y*seaEase((u-.18)/.82);
    if(u>=1)b.attackType==='echo58'?lockEcho():lockGlide()
  }else if(f.mode==='glide'){
-   const end=f.index===2,k=seaClamp(t/f.wait),u=seaClamp((t-f.wait)/f.span);
-   const v=seaEase(u),a=p.clone();
+   const end=f.index===2,k=seaClamp(t/f.wait);
+   if(f.aiming){
+     const dx=q.x-f.from.x,dz=q.z-f.from.z;
+     if(dx*dx+dz*dz>.09&&f.range>.3){
+       const drift=Math.atan2(dx,dz)-f.heading;
+       const goal=It.clamp(Math.atan2(Math.sin(drift),Math.cos(drift)),-f.cone,f.cone);
+       const budget=2.4*Math.min(step,Math.max(0,f.hold-t+step));
+       f.adjust+=It.clamp(goal-f.adjust,-budget,budget);
+       const heading=f.heading+f.adjust;
+       glideLane(new A(f.from.x+Math.sin(heading)*f.range,0,f.from.z+Math.cos(heading)*f.range))
+     }
+     if(t>=f.hold){f.aiming=false;cue('glide')}
+   }
+   const u=seaClamp((t-f.wait)/f.span),v=seaEase(u),a=p.clone();
    if(!u)turnTo(f.to,step*7.1);
    const high=f.index===0?3.46:end?3.2:1.86;
    const alt=It.lerp(f.y,high,seaEase(k*1.66))+.31*Math.sin(k*Math.PI);
    p.lerpVectors(f.from,f.to,v);p.y=alt*(1-seaEase(u*3.2))+.14*Math.sin(u*Math.PI);
    pose.cut=u;pose.load=k*(1-v);pose.slip=Math.sin(u*Math.PI);
    pose.swing=seaEase(u*3.4)*(1-seaEase((u-.64)/.36));pose.twirl=f.sign*Math.PI*2*v;
-   fx.line(f.from,f.to,f.width,k);
+   fx.line(f.from,f.to,f.width,seaClamp((t-f.hold)/(f.wait-f.hold)),f.aiming);
    const danger=knightRange58(q,p,f.to)<f.width&&q.y<3.86;
    const dx=q.x-f.from.x,dz=q.z-f.from.z,z=f.to.z-f.from.z,x=f.to.x-f.from.x;
    const side=(dx*z-dz*x)/Math.max(.001,f.length);
    const near=seaClamp(((dx*x+dz*z)/Math.max(.001,f.length)-Math.sqrt(Math.max(0,f.width**2-side**2)))/Math.max(.001,f.length));
    const hitTime=f.wait+f.span*(.5-Math.sin(Math.asin(1-2*near)/3));
-   mark('掠潮連斬 '+(f.index+1)+'/3 · 橫向離開紅線',hitTime-t,danger);
+   if(f.aiming)mark('掠潮 3/3 · 蓄勢追蹤',f.wait-t,false);
+   else mark(end?'掠潮 3/3 · 已定向，側閃':'掠潮連斬 '+(f.index+1)+'/3 · 橫向離開紅線',hitTime-t,danger);
    if(t>=f.wait){
      if(!f.fired){b.state='attack';f.fired=true;cue('slice');slash(f.width,p);shake?.(.16)}
      f.origin.copy(p).y=0;
-     if(knightRange58(q,a,p)<=f.width)strike(p,end?29:21,3.86,true);
+     if(knightRange58(q,a,p)<=f.width){
+       const before=h.hp;
+       strike(p,end?29:21,3.86,true);
+       if(end&&h.hp<before)f.damaged=true
+     }
      if(f.mode==='glide'&&u>=1){
-       if(end)release(hard?1.42:2.03);else {f.index++;lockGlide()}
+       if(end)release((hard?1.42:2.03)+(f.damaged?0:.28));else {f.index++;lockGlide()}
      }
    }
  }else if(f.mode==='spin'){
