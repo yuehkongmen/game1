@@ -14319,7 +14319,7 @@ function regaliaStudio59(){
   ['全身','女神之淚','水滴落入胸甲，沉睡的四件聖物一同甦醒。','M14 2C11 9 5 13 5 18a9 9 0 0 0 18 0C23 13 17 9 14 2ZM14 12l-4 6 4 5 4-5Z',.20,.104],
   ['魔劍','魔劍正宗 → 終極魔劍','每一次掠潮斬，都在劍鋒後留下一道水痕。','M10 15L20 4l6-2-2 6-11 10M5 13l10 10M9 17l-6 6 2 2 6-6M14 14l8-8',.36,.035],
   ['冰甲','凜冬將至 → 芬布爾之冬','霜鋼承受正面衝擊，護不住腰後的命結。','M3 6L9 3l2 3 3 2 3-2 2-3 6 3-2 6-1 9-8 5-8-5-1-9ZM5 11l9 6 9-6M6 16l8 6 8-6M14 8v9',-.38,.04],
-  ['羽翼','大天使之杖 → 熾天使的擁抱','權杖化為羽翼，召來水滴分身協同俯衝。','M3 10L4 2l9 7v11L6 16 3 10Zm22 0-1-8-9 7v11l7-4 3-6ZM4 8l8 6M24 8l-8 6M9 21l5 5 5-5',-.33,.035],
+  ['權杖','大天使之杖 → 熾天使的擁抱','金翼托起藍晶，展翅時召來水滴分身協同俯衝。','M3 10L4 2l9 7v11L6 16 3 10Zm22 0-1-8-9 7v11l7-4 3-6ZM4 8l8 6M24 8l-8 6M9 21l5 5 5-5',-.33,.035],
   ['冠冕','低語之環 → 歌謠之冠','潮聲穿過冠冕，喚醒青鳥最後一重形態。','M3 6l6 6 5-9 5 9 6-6-3 14H6ZM7 24h14M14 10l-2 4 2 3 2-3Z',.31,.04]
  ];
  const page=document.createElement('section');
@@ -14456,7 +14456,7 @@ function regaliaStudio59(){
      target.copy(w(bones.chest));target.y+=.073;target.z+=.03;
      vh=1.02;vw=1.35
    }else if(index===3){
-     target.set(-.081,1.12,0);vh=2.17;vw=3.69
+     target.lerpVectors(w(b.staff59.head),w(b.staff59.foot),.405);vh=2.32;vw=1.55
    }else if(index===4){
      target.copy(w(bones.head));target.y+=.082;
      vh=.65;vw=.68
@@ -15857,18 +15857,36 @@ function seraphMantle59(k){
    shaft(spire,[[y-.17,radius*.8],[y-.09,radius],[y+.06,radius],[y+.15,radius*.8]],bronze,pale)
  }
  for(const side of [-1,1]){
-   tube(spire,u=>[side*(.2+.16*u)*cos(7.4*u),-8.87+14.4*u,.08+side*(.26+.28*u)*sin(7.4*u)],.097,silver,frost,42);
+   tube(spire,u=>[side*(.2+.16*u)*cos(7.4*u),-8.87+14.4*u,.08+side*(.26+.28*u)*sin(7.4*u)],.085,0xf8c157,bronze,42);
    tube(spire,u=>[side*(.25+.18*u)*cos(7.4*u+.63),-8.87+14.4*u,.01+side*(.28+.28*u)*sin(7.4*u+.63)],.05,light,frostline,42);
-   // Split crown around the hovering prism. These sweep outwards on release.
-   const loop=(u,s)=>([side*(2.02+u*.38)*sin((s*.90+.034)*pi),5.84+7.08*s+.64*u*s,.08+.31*sin(2*s*pi)+u*.23]);
-   be(spire,ln(5,18,(u,v)=>[...loop(u,v),
-      color(u<.23?0x365f88:u<.63?0xcde6f2:0x497e9d).multiplyScalar(.75+.25*cos(v*4*pi))]),enamel);
-   tube(spire,u=>loop(0,u),.08,antique,bronze,18);
-   tube(spire,u=>loop(1,u),.069,silver,frost,18);
-   for(let j=0;j<4;j++){
-     pennon(spire,j+80,[side*.25,4.19+j*.48,.13+j*.067],[side*(1.57+j*.38),5.13+j*.56,.64],
-       [side*(3.64-.38*j),8.82+1.11*j,.03-j*.125],.45,j<2?2:0,j===1?3:0)
+   // Three stepped, bevelled pinions on each side. The open centre frames a
+   // levitating blue spindle. The crest and the heel read as a single staff.
+   const blades=[
+     [[.05,5.3],[2.39,6.52],[2.92,9.65],[2.13,13.92],.8],
+     [[.06,4.91],[2.34,5.49],[3.51,7.62],[4.47,11.41],.69],
+     [[.08,4.17],[1.51,4.61],[3.42,5.69],[4.77,8.04],.53]
+   ];
+   for(const [j,[a,b,c,d,r]] of blades.entries()){
+     const sweep=(v,q)=>{
+       const m=1-v,at=i=>a[i]*m**3+3*b[i]*v*m*m+3*c[i]*m*v*v+d[i]*v**3;
+       const dx=(b[0]-a[0])*m*m+2*(c[0]-b[0])*m*v+(d[0]-c[0])*v*v;
+       const dy=(b[1]-a[1])*m*m+2*(c[1]-b[1])*m*v+(d[1]-c[1])*v*v;
+       const w=r*(.34*m+pow(Math.max(0,sin(pi*v)),.72))*(1-.38*v);
+       const h=w*q/Math.hypot(dx,dy);
+       return [side*(at(0)+h*dy),at(1)-h*dx,.29-j*.26+w*(1-abs(q))*.88-.34*v*v]
+     };
+     const stops=[-1,-.8,-.44,.03,.32,.79,1];
+     const tones=[0x7c340b,0xffbc31,0xffeaa3,0xf8ae2c,0xb25c10,0xffd979];
+     for(let i=0;i<6;i++)be(spire,ln(1,16,(u,v)=>{
+       const tint=color(tones[i]).multiplyScalar(.68+.36*v+.26*u);
+       return [...sweep(v,stops[i+u]),tint]
+     }),bronze);
+     tube(spire,v=>sweep(v,.02),.061,0xffec9b,frostline,19);
+     tube(spire,v=>sweep(v,-.89),.045,0xffc44e,bronze,19);
+     tube(spire,v=>sweep(.17+v*.65,.58),.076,j?0x17336e:0x2374f8,enamel,19)
    }
+   tube(spire,u=>[side*(.08+1.81*sin(pi*u)),6.28+5.51*u,.09],.067,0xffd568,frostline,21);
+   tube(spire,u=>[side*(.16+.19*u)*cos(7.4*u-.1),-8.87+14.4*u,.09+side*(.315+.27*u)*sin(7.4*u-.1)],.105,0xffb836,bronze,42);
  }
  for(let i=0;i<2;i++){
    const s=i?1:-1;
@@ -15877,20 +15895,20 @@ function seraphMantle59(k){
  // Pear cut. Each meridian has a distinct highlight instead of a flat sprite.
  const og=ln(9,6,(u,v)=>{
    const angle=2*pi*u,radius=[.001,.59,.89,.91,.68,.31,.001][Math.round(6*v)];
-   const c=mix(color(0x022968),color(0x26fbff),v);
-   return [radius*sin(angle),-1.79+v*3.71,radius*.72*cos(angle),c.multiplyScalar(.59+.44*cos(3*angle+v))]
+   const c=mix(color(0x040f75),color(0x0ceaff),v*v);
+   return [1.32*radius*sin(angle),-2.13+v*4.4,radius*1.05*cos(angle),c.multiplyScalar(.77+.66*cos(3*angle+v))]
  });
  const geo=og.toNonIndexed();geo.computeVertexNormals();og.dispose();be(bud,geo,crystal);
  for(let i=0;i<3;i++){
     const a=i*2*pi/3;
-    De(bud,frostline,light,.88*sin(a),-.19+.74*sin(a),.62*cos(a),.066,.18,.066,7)
+    De(bud,frostline,light,1.24*sin(a),-.19+.74*sin(a),.96*cos(a),.076,.23,.076,7)
  }
  for(const sign of [-1,1])for(let i=0;i<3;i++){
    const y=-11.37+i*.63,a=sign;
    pennon(spire,19+i,[a*.083,y,0],[a*.83,y+.9,.51],[a*.84,y+2.27,0],.22,5,0)
  }
- tube(bud,u=>[-.38+.14*u,.57-.61*u,.465+.158*u],.057,light,frostline,6);
- tube(bud,u=>[.41-.07*u,-.38-.49*u,.62-.129*u],.027,glacial,frostline,6);
+ tube(bud,u=>[-.48+.14*u,.79-.88*u,.755+.211*u],.057,light,frostline,6);
+ tube(bud,u=>[.51-.07*u,-.38-.49*u,.88-.054*u],.027,glacial,frostline,6);
  const palm=new A();
  return function unfold59(t){
    const ramp=(lo,hi)=>ease((t-lo)/(hi-lo)),pulse=(center,w)=>Math.exp(-(((t-center)/w)**2));
@@ -15916,8 +15934,9 @@ function seraphMantle59(k){
    const f=boss.knightAI58;
    const calling=f?.mode==='lift'&&boss.attackType==='echo58'?ease((f.age-.29)/.35)
      :f?.mode==='echo'?1:f?.mode==='land'?1-ease(f.age/.32):ease(cast*1.52);
-   const magic=dying?0:combat?calling:ramp(31.16,32.07)*(1-ramp(36.03,37.56));
-   const bloom=combat?0:ramp(36,37.45);
+   // The shaft stays with the knight through idle, casting and the final ash dissolve.
+   const magic=combat?1:ramp(31.16,31.87);
+   const bloom=combat?(dying?0:.24*calling):ramp(36,37.45)*(1-ramp(38.3,40.4));
    rod.visible=magic>.0001;
    if(rod.visible||!combat){
      b.wristL.getWorldPosition(palm);boss.root.worldToLocal(palm);
@@ -15935,7 +15954,7 @@ function seraphMantle59(k){
      orbit.rotation.y=sin(t*1.41)*.9;
      orbit.rotation.z=.21*sin(2.38*t);orbit.scale.setScalar(Math.sqrt(view)*(1+.19*pulse(36.34,.51)))
    }
-   crystal.emissiveIntensity=.61+1.19*pulse(32.26,.29)+1.87*pulse(36.41,.42)+.61*cast;
+   crystal.emissiveIntensity=.39+.55*pulse(32.26,.29)+1.04*pulse(36.41,.42)+.51*calling;
    frost.emissiveIntensity=.39+.97*pulse(38.42,.5)+.26*lift;
  };
 }
@@ -16039,8 +16058,34 @@ function anthemCrown59(k){
        if(j%3===0)De(cantus,core,0xc1fbff,...arc(a,r,.12),.078,.083,.074,7)
     }
  }
- const socket=Le(chest,0,.05,2.52);
- const ruby=trinket(socket,0,0,.08,.84);
+ // One ocean sapphire travels all the way from the palm to this mount.
+ const socket=Le(chest,0,.05,2.69);
+ const ruby=Le(socket,0,0,.15);
+ const facets=[0x206eff,0x0735aa,0x021b71,0x053bbd,0x019cf1,0x51efff,0x07ceff,0x0285dd,0x0038a8,0x04217c,0x0964e6,0x55eaff];
+ function pear(u,v){
+    const a=u*2*pi,q=cos(a),tip=Math.max(0,q)**3;
+    const r=(1-.49*q)*v;
+    return [sin(a)*r+.39*tip*v,(1.32*q+.63*tip+.24)*v-.24]
+ }
+ // Polished bevel, recessed blue girdle and a second, deeper cut on the back.
+ for(const [r,z,w,c,m] of [[1.12,-.09,.115,0x081d42,inlay],[1.065,-.048,.085,0xffbe48,gilt],[1,.025,.043,0xbfffff,core]]){
+    tube(ruby,u=>[...pear(u,r),z],w,c,m,48)
+ }
+ for(const f of [-1,1])for(let i=0;i<12;i++)for(let j=0;j<3;j++){
+   be(ruby,ln(1,1,(u,v)=>{
+     const n=j+v,ang=(i+u)/12+.032*n;
+     const [x,y]=pear(ang,[1,.847,.54,0][n]);
+     const c=new lt(facets[(i+j*3)%12]).multiplyScalar(.63+.22*v+.35*u);
+     if(j===2)c.lerp(new lt(0x073eec),v*.87);
+     return [x,y-.066*n,f*[0,.24,.51,.65][n],c]
+   }),core)
+ }
+ // Two arcs of foam and a long glint make the stone legible against the white ruff.
+ tube(ruby,u=>[...pear(.49+.42*u,.84),.289],.039,0x72f5ff,core,26);
+ tube(ruby,u=>[...pear(.75+.142*u,.80),.34],.045,0xf6ffff,core,14);
+ tube(ruby,u=>[...pear(.24+.15*u,.71),.43],.026,0x77faff,core,11);
+ De(ruby,core,0xffffff,-.52,.32,.44,.068,.128,.052,9);
+ De(ruby,core,0xa7ffff,-.64,.013,.44,.048,.05,.029,7);
  boss.tear59=ruby;
  for(let side of [-1,1]){
    ridged(socket,[side*.16,-1.06,.06],[side*1.58,-.48,-.08],[side*1.59,.93,-.398],.34,metal,0,side);
@@ -16054,7 +16099,8 @@ function anthemCrown59(k){
     cantus.scale.setScalar((live?.77+.29*music:.68+.38*music)*(.82+.18*bloom));
     cantus.rotation.z=.052*sin(1.82*t);
     for(const [o,side] of bells){o.rotation.x=.12*sin(t*2.1+.43*side)+.19;o.rotation.z=side*(.15+.06*cos(3.5*t))}
-    ruby.visible=t>=31.1;ruby.scale.setScalar(.84*(.11+.89*ease((t-31.1)/.25)));
+    ruby.visible=t>=26.25;
+    ruby.position.set(0,0,.15);ruby.quaternion.identity();ruby.scale.setScalar(1.07);
     aura.emissiveIntensity=.35+.1*sin(t*3.42)+.43*music+1.45*Math.exp(-(((t-31.38)/.32)**2))
  }
 }
@@ -16600,10 +16646,7 @@ function focus(rad){
  const light=boss.vfx.flashLights[0].light,edge=boss.vfx.flashLights[1].light;
  const lamps=[light,edge].map(o=>[o,o.distance,o.color.clone()]);
  light.color.setHex(0x8feaff);edge.color.setHex(0xffc07f);
- const drop=new H(new Re(.045,32,18),new Ot({color:0x2fe4ff,emissive:0x0b6496,metalness:.64,roughness:.075}));fx.add(drop);
- const v=drop.geometry.attributes.position;
- for(let j=0;j<v.count;j++){const y=v.getY(j)/.045,r=1-.58*y;v.setXYZ(j,v.getX(j)*r,.051*y+.041*Math.pow(Math.max(y,0),2),v.getZ(j)*r)}
- drop.geometry.computeVertexNormals();
+ const drop=boss.tear59,flight=P(),facing=new Ve();
  const ring=new H(new Ee(1,1),new Tt({map:boss.vfx.glowTex,transparent:true,opacity:.72,depthWrite:false,color:0x00010a}));
  ring.rotation.x=-Math.PI*.5;fx.add(ring);
  const w=n=>b[n].getWorldPosition(P()),at=(c,x,y,z)=>c.clone().add(P(x,y,z));
@@ -16637,15 +16680,23 @@ function focus(rad){
   b.pelvis.position.y+=1.39-(Math.min(w('ankleL').y,w('ankleR').y)-root.position.y)/unit;
   root.updateMatrixWorld(true);dress(t);root.updateMatrixWorld(true);nest(t);water(t);
   const head=w('head'),chest=w('chest'),ankle=w('ankleR'),hand=w('wristL');
-  const glass=boss.glassesGroup.getWorldPosition(P()),gem=b.chest.localToWorld(P(0,.05,2.52));
-  const join=s(28.13,31.23);
-  drop.position.copy(hand).add(P(0,.14,.07)).lerp(gem,join);
-  drop.position.y+=.31*Math.sin(join*Math.PI)+.014*Math.sin(4*t)*(1-join);
-  drop.position.z+=.17*Math.sin(join*Math.PI);
-  drop.rotation.z=.11*Math.sin(t*4.5);drop.scale.setScalar(.05+.95*s(26.54,27.92)-.89*s(30.79,31.3));
-  drop.visible=t>=26.5&&t<31.25;
+  const glass=boss.glassesGroup.getWorldPosition(P()),gem=drop.getWorldPosition(P());
+  const join=s(28.13,31.21);
+  flight.copy(hand).add(P(0,.156,.088)).lerp(gem,join);
+  flight.y+=.31*Math.sin(join*Math.PI)+.014*Math.sin(4*t)*(1-join);
+  flight.z+=.21*Math.sin(join*Math.PI);
+  if(t>=26.25&&t<31.21){
+    // Solve in the moving socket's coordinates before applying the arena transform.
+    drop.parent.worldToLocal(drop.position.copy(flight));
+    drop.parent.getWorldQuaternion(facing);
+    drop.quaternion.copy(facing).invert().slerp(new Ve(),join);
+    drop.rotateY((-.37+.35*Math.sin(3.55*t))*(1-join));
+    drop.rotateZ(.12*Math.sin(t*4.5)*(1-join));
+    drop.scale.multiplyScalar(.52+.48*s(26.18,27.56));
+    drop.updateMatrixWorld(true)
+  }
   const spark=g(31.24,.26);
-  flare(drop.position,.23+spark,.24+.21*spark,.47*call+.37*spark);
+  flare(flight,.29+.53*spark,.34+.17*spark,.29*call+.25*spark);
   if(small&&t>=34.55&&t<36.02)shine(boss.blade59.tip.getWorldPosition(P()),.59,.036,.77*g(35.64,.19));
   else shine(glass,.44,.014,.58*g(36.37,.11));
   ring.position.copy(root.position);ring.position.y=.023;ring.scale.set(29*unit,15*unit,1);
@@ -16672,7 +16723,7 @@ function focus(rad){
   edge.position.copy(head).add(P(-5,4,-3).multiplyScalar(unit));edge.intensity=177*unit*unit;
   if(t>=4.25&&t<6.25||t>=21.375&&t<23.25){light.position.copy(hero.position).add(P(.2,2,-2.39));light.intensity=6+4*shock;light.distance=8}
   if(t>=23.25&&t<26.25)light.position.copy(ankle).add(P(.33,.4,.48));
-  if(t>=26.25&&t<31.25)light.position.copy(drop.position).add(P(.18,.25,.38));
+  if(t>=26.25&&t<31.25)light.position.copy(flight).add(P(.18,.25,.38));
   Gn.toneMappingExposure=base*(.78+.05*lift+.17*s(41.5,44));
   wave(t-20.72,1.55,P(0,.2,-7),56,.73,false);wind(t-20.72,1.5,P(0,.2,-7),56,.64,false);
   let eye,aim,angle,blur=0,roll=0;
@@ -16695,14 +16746,15 @@ function focus(rad){
   }else if(t<26.25){
     const u=s(23,26.5);set(P(-.66+.58*u,.139,-5.37-.54*u),at(ankle,-.09,.068,0),34,2.9)
   }else if(t<28){
-    const u=s(26,28.33);set(at(hand,-.61+.24*u,.19,.68),at(hand,0,.08,0),34,3.35)
+    const u=s(26,28.33);set(at(hand,-.61+.24*u,.19,.75),at(hand,0,.126,.06),34,3.35)
   }else if(t<31.25){
-    const u=s(27.73,31.71);set(at(drop.position,-.35+.45*u,.089-.13*u,.56+.07*u),drop.position,34,3.8,-.07+.07*u)
+    const u=s(27.73,31.71);set(at(flight,-.35+.45*u,.089-.13*u,.63+.07*u),flight,34,3.8,-.07+.07*u)
   }else if(t<31.88){
     const u=s(31.17,31.97);set(at(gem,-.15-.37*u,-.03+.11*u,.62+.62*u),at(gem,0,.14*u,0),34,3.13)
   }else if(t<33.17){
-    const u=s(31.82,33.28),focus=boss.staff59.head.getWorldPosition(P());
-    set(at(focus,-.68+.32*u,.22-.23*u,1.06+.43*u),at(focus,.16+.12*u,-.12-.14*u,0),42.1,2.91,.045-.05*u)
+    const u=s(31.94,32.68),tip=boss.staff59.head.getWorldPosition(P()),heel=boss.staff59.foot.getWorldPosition(P());
+    const focus=tip.lerp(heel,.405*u);
+    set(at(focus,-.32+.51*u,.102-.15*u,.97+1.53*u),focus,42.1,2.91,.075-.09*u)
   }else if(t<34.68){
     const u=s(33.08,34.97);
     set(at(head,-.57+.56*u,.12+.15*u,.88-.07*u),at(head,0,.076+.02*u,.05),41.1,3.21)
@@ -16822,9 +16874,12 @@ function tideMovie58(boss,camera,complete,live){
  let t=0,done=false;
  layer.hidden=false;layer.className='real';layer.setAttribute('aria-label','青鳥水滴洋流騎士');caption.textContent='';
  const score=sceneSound(sound,()=>t,()=>tideBuffer58,loadTide58),toggle=score.toggle;
+ const inscriptions=[[26.44,31.7,'女神之淚'],[31.86,33.37,'大天使之杖'],[37.74,40.64,'熾天使的擁抱']];
+ caption.classList.add('tide-name');
  function stop(){
    if(done)return;done=true;score.stop();windRefraction();dollyLens();
    t=44;film.draw(t);film.close();skip.onclick=sound.onclick=null;
+   caption.classList.remove('tide-name');caption.style.opacity='';
    caption.textContent='';bar.style.transform='';layer.hidden=true;layer.className='';layer.style.opacity='';
    if(live){
     const body=Z.body,stand=stage.heroEnd;
@@ -16845,7 +16900,10 @@ function tideMovie58(boss,camera,complete,live){
    if(done||document.hidden)return;
    const clock=score.clock();t=clock===null?t+Math.min(.25,Math.max(0,dt)):Math.max(t,clock);
    if(t>=44){stop();return}
-   film.draw(t);bar.style.transform='scaleX('+t/44+')'
+   film.draw(t);bar.style.transform='scaleX('+t/44+')';
+   const cue=inscriptions.find(([a,z])=>t>=a&&t<z),label=cue?cue[2]:'';
+   if(caption.textContent!==label)caption.textContent=label;
+   caption.style.opacity=cue?String(It.smoothstep(t,cue[0],cue[0]+.18)*(1-It.smoothstep(t,cue[1]-.19,cue[1]))):'0'
  }
  skip.onclick=stop;sound.onclick=toggle;draw(0);
  return {draw,stop,toggle,tide58:true,get time(){return t}}

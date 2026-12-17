@@ -152,6 +152,10 @@ body.touch #hud #trial-mark{font-size:10px}
 #hud #boss-stagger-fill.knight-opening{
  transition:none;background:linear-gradient(90deg,#f8b74e,#fff3cc 76%,#8defff);
 }
+#prologue.real .arrival-wait.tide-name{inset:auto auto 14% max(6vw,env(safe-area-inset-left));pointer-events:none;letter-spacing:.19em;padding:.13em .75em .22em .93em;font:600 clamp(16px,min(2.3vw,4.8vh),36px)/1.55 "Noto Serif CJK TC","Songti TC",PMingLiU,serif;background:linear-gradient(90deg,#030f21cd,#07182a80 72%,transparent);color:#fff0c8;text-align:left;text-shadow:0 1px 3px black,0 0 12px #082d4a}
+#prologue.real .arrival-wait.tide-name:before{content:"";position:absolute;left:-.11em;top:calc(50% - .11em);width:.24em;height:.24em;background:#a6f8ff;box-shadow:0 0 8px #12bdfd,0 0 0 .075em #152239,0 0 0 .11em #ffda8f;transform:rotate(45deg)}
+#prologue.real .arrival-wait.tide-name:after{content:"";position:absolute;inset:auto 0 0 0;height:1px;background:linear-gradient(90deg,#fbce77,#ffedbb9e,transparent)}
+@media(orientation:portrait){#prologue.real .arrival-wait.tide-name{bottom:21%;font-size:clamp(16px,4.7vw,30px)}}
 </style>
 <style>
 #tpe[hidden],#tpe [hidden],.tpe-back[hidden]{display:none!important}
@@ -365,7 +369,7 @@ body .modal-backdrop .end-actions:has(.tpe-back:not([hidden]))>button{padding:10
  function load(name,next){
    if(fatal)return;
    var node=document.createElement('script');
-   node.src='./game/'+name+'.js?v=storm71';
+   node.src='./game/'+name+'.js?v=regalia72';
    node.onload=function(){if(!fatal)next()};
    node.onerror=function(){fail('FILE-'+name.toUpperCase(),'無法載入遊戲程式檔',netHint,false)};
    document.body.appendChild(node);
@@ -456,7 +460,7 @@ body .modal-backdrop .end-actions:has(.tpe-back:not([hidden]))>button{padding:10
    el('end-badge').before(el('verdict-art').content.cloneNode(true));
    const style=document.createElement('link');
    style.rel='stylesheet';
-   style.href='./game/verdict.css?v=storm71';
+   style.href='./game/verdict.css?v=regalia72';
    document.head.appendChild(style);
    el('start-screen').inert=true;
    if(!document.getElementById('game-canvas')||getComputedStyle(document.getElementById('game-canvas')).display!=='block'||!document.getElementById('btn-start')){
