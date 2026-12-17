@@ -5673,11 +5673,21 @@ function frameCombat(hero,camera,at,lock,front,dt,shake){
   }else s.duel=0;
   const duel=s.duel*(1-seaEase(front*2))*(hero.dash?1-seaEase(Math.sin(Math.PI*hero.dash.k)*2):1);
   s.active=mix>.002||duel>.002;
-  if(!s.active){s.framedFov=null;return}
+  if(!s.active){s.orbitYaw=s.framedFov=null;return}
   const aim=s.aim;
   aim.position.copy(camera.position);aim.quaternion.copy(camera.quaternion);
   aim.fov=camera.fov;aim.aspect=camera.aspect;aim.updateProjectionMatrix();aim.updateMatrixWorld();
-  const sy=Math.sin(hero.yaw),cy=Math.cos(hero.yaw),high=seaEase((hero.pitch+.04)/.66);
+  // Keep aiming and movement on the control lens. Only the visible
+  // shoulder orbit needs a speed limit when the knight passes through.
+  const orbit=knight&&mix>.002&&(!!lock||s.orbitYaw!=null);
+  const turnLimit=dt*16;
+  let yaw=hero.yaw;
+  if(orbit&&s.orbitYaw!=null){
+    const delta=hero.yaw-s.orbitYaw;
+    yaw=s.orbitYaw+It.clamp(Math.atan2(Math.sin(delta),Math.cos(delta)),-turnLimit,turnLimit)
+  }
+  s.orbitYaw=orbit?yaw:null;
+  const sy=Math.sin(yaw),cy=Math.cos(yaw),high=seaEase((hero.pitch+.04)/.66);
   const calm=calmFlight.matches;
   const far=calm?.28:s.far||0;
   // In free look preserve the player's heading and leave room below the
@@ -5707,6 +5717,21 @@ function frameCombat(hero,camera,at,lock,front,dt,shake){
   const inset=Ue?duel*(1-high)*.42:0;
   const lift=hero.cam.height+.52*high+.75*s.danger-1.15*s.sky-.32*s.high-.27*near*high-inset;
   const eye=at.clone().add(new A(sy*rear+cy*offset,lift,cy*rear-sy*offset));
+  let reach=1;
+  if(orbit){
+    // Frame both fighters as they cross. Shift the eye
+    // before tracing so the adjusted camera still obeys walls and pillars.
+    const dx=b.root.position.x-at.x,dz=b.root.position.z-at.z;
+    const x=dx*cy-dz*sy,z=dx*sy+dz*cy;
+    const bearing=Math.atan2(x,-z);
+    const follow=seaEase((Math.abs(bearing)-.12)/1.35)*seaEase((16-Math.hypot(dx,dz))/6);
+    const side=It.clamp(x*.4,-3.6,3.6)*follow;
+    const back=It.clamp(.55*z+.36*Math.abs(x),0,4)*follow;
+    eye.x+=cy*side+sy*back;eye.z+=cy*back-sy*side;
+    // Apply the same extension to the wall probe and the displayed
+    // distance. Damp the return from cover without delaying the pass.
+    if(follow>0)reach=Math.max(1,Math.hypot(rear+back,offset+side,lift-.31)/Math.hypot(rear,offset,lift-.31));
+  }
   const from=at.clone();from.y+=.31;
   // Retract before a pillar or wall and damp the return into open space.
   const dir=eye.clone().sub(from),total=dir.length();
@@ -5714,9 +5739,9 @@ function frameCombat(hero,camera,at,lock,front,dt,shake){
   s.probe.far=total+.42;
   // Thin foliage is grappleable, but a passing trunk should not force an abrupt zoom.
   const barrier=s.probe.intersectObjects(hero.gameWorld.grappleTargets,false).find(x=>!x.object.userData.isTree);
-  const room=barrier?Math.max(.48,barrier.distance-.42):total;
+  const room=(barrier?Math.max(.48,barrier.distance-.42):total)/reach;
   s.range=Math.min(room,ease(s.range,room,6));
-  eye.copy(from).addScaledVector(dir,s.range);
+  eye.copy(from).addScaledVector(dir,s.range*reach);
   const distance=Math.max(.4,Math.hypot(eye.x-at.x,eye.z-at.z));
   const feet=Math.atan2(at.y-.79-eye.y,distance);
   const boss=lock||b.root.position;
