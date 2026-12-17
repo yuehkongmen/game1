@@ -149,6 +149,9 @@ body.touch #hud #trial-mark{font-size:10px}
   color:#fbeed7;text-shadow:0 1px 3px #09060b,0 0 4px #16131e;
 }
 #crosshair.knight-target.aim-left .ch-label{left:auto;right:calc(100% + clamp(22px,6vmin,54px))}
+#hud #boss-stagger-fill.knight-opening{
+ transition:none;background:linear-gradient(90deg,#f8b74e,#fff3cc 76%,#8defff);
+}
 </style>
 <style>
 #tpe[hidden],#tpe [hidden],.tpe-back[hidden]{display:none!important}
@@ -353,7 +356,7 @@ body .modal-backdrop .end-actions:has(.tpe-back:not([hidden]))>button{padding:10
  function load(name,next){
    if(fatal)return;
    var node=document.createElement('script');
-   node.src='./game/'+name+'.js?v=stroke66';
+   node.src='./game/'+name+'.js?v=break67';
    node.onload=function(){if(!fatal)next()};
    node.onerror=function(){fail('FILE-'+name.toUpperCase(),'無法載入遊戲程式檔',netHint,false)};
    document.body.appendChild(node);
