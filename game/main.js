@@ -7344,7 +7344,8 @@ var Zx={name:"LuminosityHighPassShader",shaderID:"luminosityHighPass",uniforms:{
  }
 }
 applyExplosionImpulse(t,e,n){let i=new I(t.x,t.y,t.z);for(let s of this.dynamicBodies){let r=s.body.position.vsub(i),a=r.length();if(a<e&&a>.05){let l=1-a/e;r.normalize(),r.y+=.65,r.normalize();let c=r.scale(n*l*s.body.mass*.45);s.body.wakeUp(),s.body.applyImpulse(c)}}}update(t,e,n){this.daySky&&(this.daySky.skyMat.uniforms.uTime.value=e);for(let i of[this.emberField,this.petalField]){if(!i)continue;let s=i.pts.geometry.attributes.position,r=s.array;for(let a=0;a<i.speeds.length;a++)r[a*3+1]+=i.speeds[a]*t,r[a*3]+=Math.sin(e*.8+a)*.65*t,r[a*3+2]+=Math.cos(e*.7+a)*.45*t,r[a*3+1]>42&&(r[a*3+1]=1),r[a*3+1]<.5&&(r[a*3+1]=40);s.needsUpdate=!0}for(let i of this.clouds)i.angle+=i.speed*t,i.group.position.x=Math.cos(i.angle)*i.dist,i.group.position.z=Math.sin(i.angle)*i.dist;for(let i of this.godRays)i.mesh.material.uniforms.uOpacity.value=.065+Math.sin(e*.8+i.phase)*.025;for(let i of this.lanterns)i.mesh.position.x=i.baseX+Math.sin(e*2.2+i.phase)*.08;for(let i of this.foliageCards)i.mesh.rotation.z=Math.sin(e*1.6+i.phase)*.055;for(let i of this.banners){let s=i.mesh.geometry.attributes.position,r=s.array,a=i.basePos;for(let l=0;l<s.count;l++){let c=a[l*3+1],h=Math.max(0,(6-c)/12);r[l*3+2]=a[l*3+2]+Math.sin(e*3.4+i.phase+c*.45)*.72*h}s.needsUpdate=!0}for(let i of this.dynamicBodies)i.mesh.position.copy(i.body.position),i.mesh.quaternion.copy(i.body.quaternion);for(const station of this.supplyStations){
- const inside=n&&n.getPosition().distanceTo(station.pos)<4.2;
+ // A losing beam clash can leave a defeated hero in range until the next tick.
+ const inside=n&&!n.isDead&&n.hp>0&&n.getPosition().distanceTo(station.pos)<4.2;
  if(station.cooldown>0)station.cooldown=Math.max(0,station.cooldown-t);
  else if(inside&&(!n.boss?.hardTrial||n.hp<n.maxHp||n.gas<n.maxGas||n.defense.mp<n.defense.maxMP)){
   station.cooldown=n.boss?.hardTrial?44:16;n.refillFromSupply()
