@@ -8814,8 +8814,9 @@ if(this.mage){
  return true
 }if(t===0&&this.recovery>0||!i&&!e.defense.spend(...this.costs[t]))return!1;if(!i&&t>0){let b=this.special={slot:t,p:e,camera:n,time:0,n:0,spark:0,held:!0,reservation};return t===2?this.sunStep(b):(e.spinAnim=0,e.charging=.001,ut.cue58("arcOpen",.92)),!0}t===1&&(a={...a,power:1.15+i*2.35,radius:3+i*1.4}),t===2&&(a={...a,power:[.78,.91,1.12,1.26,1.53,a.power][s],radius:s===5?a.radius:5.1+.16*s,stagger:s===5?a.stagger:1.08,step:s}),this.cooldowns[t]=t===2?0:a.cooldown,this.recovery=t===2?s===5?.38:.16:t===1?.23:0;let l=e.getPosition(),c=e.getSpeed(),h=e.yaw,d=e.pitch,u=new A(-Math.sin(h),0,-Math.cos(h)),f=l.clone(),p=a.radius+(t===0?1.5*Math.min(1,c/34):0);if(t===0&&(e.triggerSpinAnimation(a.type),ut.playBladeSlash(Math.min(1,c/34+.22*t))),t===0)u.y=Math.tan(d),f.addScaledVector(u.normalize(),2.85),this.vfx.spawnSlashArc(f,h,d*.5+e.swingSide*.38,"water",.9),this.vfx.spawnSlashArc(f.clone().addScaledVector(u,-.68),h,-e.swingSide*.79,"water",.55),this.vfx.spawnHitBurst(f,a.tint,7,!1);else if(t===1){(d>.3||!e.isGrounded)&&(u.y=Math.tan(It.clamp(d,-.82,.86))),u.normalize(),e.releaseHook(0),e.releaseHook(1);
  const tracked=e.focusPart>=0&&this.boss.sky57&&this.boss.state==="soar";
- // Free aim has its own range, independent of the world size.
- let reach=24+36*It.clamp(i,0,1);
+ // Free aim travels until the player brakes or a collision ends the dash.
+ // Limit the ray to the arena below. Only the airborne lock has its own range.
+ let reach=Infinity;
  if(tracked){
     const aim=e.focusPoint().sub(l);
     const dist=aim.length();
@@ -22061,7 +22062,13 @@ let y=braking?"急停":chargeBrake?"取消":p.stamina&&p.sp<30?"\u56DE\u5FA9\u4E
     _.el.setAttribute("aria-label",stop?"霹靂一閃，按下急停":_.name);
     _.el.title=stop?"再按 2 或 Shift 急停":_.tip;
  }
- if(stop){k="再按";z=Math.max(0,1-Wt.dash.elapsed/Math.max(.001,Wt.dash.dur))}
+ // Show the distance travelled in the existing skill slot on long flights.
+ const metres=stop&&!Wt.dash.skyAim57?Math.floor(Wt.dash.from.distanceTo(Wt.dash.last)):0;
+ _.el.classList.toggle("flight-distance",metres>=60);
+ if(stop){
+    k=metres<60?"再按":metres<1000?metres+"m":(metres/1000).toFixed(1)+"km";
+    z=Math.max(0,1-Wt.dash.elapsed/Math.max(.001,Wt.dash.dur))
+ }
  let[F,O]=Wt.costs[E];_.el.classList.toggle("dry",!stop&&!X&&(N==null?void 0:N.slot)!==E&&(n.mp<O||n.sp<F)),_.ammoEl.textContent!==k&&(_.ammoEl.textContent=k),_.el.classList.toggle("active",stop||(m?X:N?N.slot===E:Zo===E&&(Je()||Wt.cooldowns[E]>S.cooldown-.32))),_.el.classList.toggle("cooling",!stop&&!X&&D>0&&P>=1),_.reloadEl.style.width=`${z*100}%`}}var Ji={frames:0,t0:performance.now(),cooldown:0};function _m(o){if(ts===o)return;ts=o,Gn.setPixelRatio(o),vn&&vn.setSize(bi.width,bi.height),Nn&&Nn.setPixelRatio(o)}function pA(){if(ne!=="playing"||document.hidden)return;var a;Ji.frames++;let o=performance.now(),t=o-Ji.t0;if(t<1500)return;let e=Ji.frames*1e3/t;if(Ji.frames=0,Ji.t0=o,ne!=="playing"||document.hidden)return;if(Ji.cooldown>0){Ji.cooldown--;return}let n=Nn&&(a=Nn.density)!=null?a:1,i=qa()?32:45,s=qa()?28:40,r=qa()?50:58;e<i&&ts>Ku+.01?(_m(Math.max(Ku,+(ts-.15).toFixed(2))),Ji.cooldown=1):e<s&&Nn&&n>.31?(Nn.setDensity(Math.max(.3,n*.7)),Ji.cooldown=1):e>r&&Nn&&n<.99?(Nn.setDensity(Math.min(1,n/.7)),Ji.cooldown=3):e>r&&ts<Ns-.01&&(_m(Math.min(Ns,+(ts+.15).toFixed(2))),Ji.cooldown=3)}// Keep the hit, zeroed HP bar and landing visible before handing off to a film or dialogue.
 const closingTime={boss:1.45,hero:3,landed:1.55,limit:6.5};
 let endingShot;
