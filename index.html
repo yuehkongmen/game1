@@ -114,6 +114,27 @@ body.touch #hud #trial-mark{font-size:10px}
  #end-screen .end-actions button{min-height:44px;padding:7px 15px;font-size:16px}
 }
 
+/* Keep the attack warning and its red timing track independent of the reward. */
+#hud #return-window:not([hidden]){
+ position:absolute;pointer-events:none;top:calc(100% + 4px);left:50%;transform:translateX(-50%);
+ display:flex;align-items:baseline;justify-content:center;gap:.8em;
+ width:max-content;min-width:12em;padding:3px 14px 5px;white-space:nowrap;
+ background:linear-gradient(90deg,transparent,#140f0be8 8% 92%,transparent);
+ font:700 clamp(12px,1.08vw,16px)/1.25 "Noto Serif TC",serif;
+ letter-spacing:.025em;color:#ffe2a1;text-shadow:0 1px 3px #000
+}
+#return-window span{color:#aaf2ff;font-size:.93em}
+#return-window b{width:4em;text-align:right;font:600 1em/1.2 sans-serif;font-variant-numeric:tabular-nums;color:#fff5d9}
+#return-window::after{
+ content:"";position:absolute;bottom:0;left:6%;right:6%;height:2px;
+ background:linear-gradient(90deg,#dc9a3f,#ffeda8 92%,#fffcdb);
+ transform-origin:left;transform:scaleX(var(--remaining))
+}
+@media(prefers-reduced-motion:reduce){#return-window::after{transform:none;opacity:.65}}
+body.touch #hud #return-window:not([hidden]){top:calc(100% + 2px);font-size:12px;padding:1px 12px 4px}
+#hud:has(#return-window:not([hidden])) #battle-bark,
+body.touch #hud:has(#return-window:not([hidden])) #toast-area{margin-top:22px}
+
 /* Keep the counter total clear of the contact and normal damage numbers. */
 .dmg-popup.riposte{
   pointer-events:none;z-index:2;display:grid;justify-items:center;gap:1px;
@@ -386,7 +407,7 @@ body .modal-backdrop .end-actions:has(.tpe-back:not([hidden]))>button{padding:10
  function load(name,next){
    if(fatal)return;
    var node=document.createElement('script');
-   node.src='./game/'+name+'.js?v=wall86';
+   node.src='./game/'+name+'.js?v=echo87';
    node.onload=function(){if(!fatal)next()};
    node.onerror=function(){fail('FILE-'+name.toUpperCase(),'無法載入遊戲程式檔',netHint,false)};
    document.body.appendChild(node);
