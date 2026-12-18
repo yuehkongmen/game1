@@ -588,19 +588,41 @@ var Om={fate:[.25,6.6685],awaken:[7.1685,4.212],little:[11.6306,7.2516],promise:
     {name:"Tide of the Fallen Knight",url:"./game/tide-knight.m4a?v=winter59"}
   ];
   const domainScore={name:'寂滅無塵室',url:'./game/domain101.mp3'};
-  // RMS-matched ride for the supplied recording, relative to the film clock.
-  // Let all four clicks and the downbeat through, duck under the two lines.
-  const levels101=[[3.35,2.1],[5.78,2.1],[6.23,1.51],[6.36,.62],[6.98,.71],
-    [7.29,.59],[7.85,.76],[8.8,.84],[9.33,.60],[9.64,.61],[10.38,.68],[10.44,.68],
-    [10.57,.31],[13.63,.31],[13.95,.78],[14.42,.78],[16.4,.81],[18.42,.78],[20.48,.68],[21.61,.89]];
-  function ride101(t){
+  // The last three syllables begin at 12.16. Keep the four attacks from
+  // the recording, leaving out its melody and bass until the line has ended.
+  // Prepare once on decode. The same AudioBuffer plays through the battle.
+  const counted107=new WeakSet();
+  function countIn107(buffer){
+    if(counted107.has(buffer))return;
+    const hz=buffer.sampleRate,at=s=>Math.round(hz*s);
+    const k=1-Math.exp(-Math.PI*2*820/hz);
+    const ease=x=>x<=0?0:x>=1?1:x*x*(3-2*x);
+    const weights=[1.57,2.85,1.11,1.98];
+    for(let c=0;c<buffer.numberOfChannels;c++){
+      const audio=buffer.getChannelData(c),raw=audio.slice(at(4),at(5.72));
+      audio.fill(0,at(4.73),at(6.38));
+      for(let b=0;b<4;b++){
+        const start=at(4.75+.5*b),from=at(4+.5*b)-at(4);
+        let low=0,mid=0;
+        for(let j=0;j<at(.19);j++){
+          const x=raw[from+j],t=j/hz;
+          low+=k*(x-low);mid+=k*(x-low-mid);
+          const envelope=ease((t-.043)/.008)*(1-ease((t-.076)/.114));
+          audio[start+j]+=(x-low-mid)*weights[b]*envelope
+        }
+      }
+      for(let j=at(6.38);j<at(6.54);j++)audio[j]*=ease((j/hz-6.38)/.16)
+    }
+    counted107.add(buffer)
+  }
+  const levels107=[[12.10,.76],[13.73,.76],[14.15,.72],[14.41,.93],
+    [14.58,.78],[16.40,.81],[18.42,.78],[20.48,.68],[21.61,.94]];
+  function ride107(t){
     let j=0;
-    while(j+2<levels101.length&&t>=levels101[j+1][0])j++;
-    const [a,v]=levels101[j],[b,w]=levels101[j+1];
+    while(j+2<levels107.length&&t>=levels107[j+1][0])j++;
+    const [a,v]=levels107[j],[b,w]=levels107[j+1];
     const u=Math.min(1,Math.max(0,(t-a)/(b-a)));
-    const beat=Math.round((t-7.4)*2),p=t-7.4-.5*beat;
-    const click=beat>=0&&beat<4&&p>-.043&&p<.048?(beat<2?1.7:1.32):1;
-    return (v+(w-v)*u*u*(3-2*u))*click
+    return v+(w-v)*u*u*(3-2*u)
   }
   const inputs=[...document.querySelectorAll(".scorefile")],cache=new Map();
   // Phase III streams in during phase II, with an optional local override.
@@ -676,6 +698,10 @@ var Om={fate:[.25,6.6685],awaken:[7.1685,4.212],little:[11.6306,7.2516],promise:
         }
       }
       slot.buffer=await builtin(k,retry,slot.track);
+      if(slot.track===domainScore){
+        countIn107(slot.buffer);
+        slot.loopFrom=7.035;slot.loopTo=slot.buffer.duration;
+      }
       if(k===2){
         // Skip only the silent margins of the supplied recording on each pass.
         slot.mix=.87;slot.offset=slot.loopFrom=1.47;
@@ -698,7 +724,8 @@ var Om={fate:[.25,6.6685],awaken:[7.1685,4.212],little:[11.6306,7.2516],promise:
     const menu=state==="title"&&!!ut.ctx&&!document.getElementById("start-screen").inert;
     const holdScore99=state==='playing'&&(yt?.doom?.call99||yt?.doom?.pendingRite);
     const rite99=state==='arrival'&&phase===2&&yt?.doom?.kind==='rite';
-    const when=rite99?yt.doom.t-3.35:-1;
+    // The first downbeat in the MP3 is 7.06. Align it with the wave.
+    const when=rite99&&yt.doom.t>=12.10?yt.doom.t-7.35:-1;
     const bell=when>=0&&battle[1]?.track===domainScore;
     if(phase>=2&&battle[1]?.track!==domainScore)prepareKnight59();
     const third=battle[2];
@@ -708,7 +735,7 @@ var Om={fate:[.25,6.6685],awaken:[7.1685,4.212],little:[11.6306,7.2516],promise:
     const k=phase===3&&third&&(third.buffer||!third.failed||third.loading)?2:canvasRise||phase>=2?1:0;
     const slot=menu?title:battle[k];
     const volume=Number(level.value)/100*(menu?.45:Vm()?.38:canvasRise?.52:1)*(slot?.mix??1)
-      *(bell?ride101(yt.doom.t):1);
+      *(bell?ride107(yt.doom.t):1);
     // Rendered films carry their own mix. Only the silent canvas fallback needs a score.
     if(holdScore99||(!menu&&state!=="playing"&&!canvasRise&&!bell)||muted||volume<=0||document.hidden||!slot){
       silence();return;
@@ -723,6 +750,9 @@ var Om={fate:[.25,6.6685],awaken:[7.1685,4.212],little:[11.6306,7.2516],promise:
       if(!menu)now.textContent=slot.name+(slot.loading?" 載入中":" 載入失敗");
       return;
     }
+    // On a skip before the downbeat, start with the battle itself.
+    // A natural handoff preserves the running playhead, even after a mute.
+    if(slot.track===domainScore&&!bell&&active?.slot===slot&&active.counting107)silence(.025);
     if(slot!==active?.slot){
       silence();
       const source=ctx.createBufferSource(),gain=ctx.createGain();
@@ -734,8 +764,10 @@ var Om={fate:[.25,6.6685],awaken:[7.1685,4.212],little:[11.6306,7.2516],promise:
       now.textContent=slot.name;
       if(menu)note.textContent=slot.name;
       if(bell){slot.offset=when;gain.gain.value=volume}
+      else if(slot.track===domainScore&&slot.offset<slot.loopFrom)slot.offset=slot.loopFrom;
       source.start(0,slot.offset);
     }
+    active.counting107=bell&&yt.doom.t<14.41;
     if(active.volume!==volume){
       active.volume=volume;
       active.gain.gain.setTargetAtTime(volume,ctx.currentTime,bell?.014:.13);
@@ -30613,157 +30645,53 @@ function inkTitles101(){
  }
  return {canvas,frame}
 }
-
-// The tea surface folds into a lens. Static attributes encode the dust field.
-// The source clock is always the music clock (seconds since the titles).
-function darkTea105(put,batch){
- const aspect={value:1};
- const space=put(new Ee(2,2),`
-   void main(){
-     v=position.xy*.5;
-     gl_Position=vec4(position.xy,.99999,1.);
-   }`,`
-   uniform float ratio;
-   float hash(vec2 p){
-     vec3 g=fract(p.xyx*vec3(.1031,.1030,.0973));
-     g+=dot(g,g.yzx+33.33);
-     return fract((g.x+g.y)*g.z);
-   }
-   float fog(vec2 p){
-     vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
-     return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),
-                mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
-   }
-   mat2 rotate(float a){float x=cos(a),y=sin(a);return mat2(x,y,-y,x);}
-   float silk(vec2 p){
-     mat2 axis=mat2(1.56,1.22,-1.22,1.56);
-     float val=.52*fog(p);
-     p=axis*p+7.37;val+=.26*fog(p);p=axis*p+6.61;val+=.13*fog(p);
-     p=axis*p+3.26;val+=.065*fog(p);p=axis*p;val+=.032*fog(p);
-     return val;
-   }
-   float stars(vec2 p){
-     vec2 cell=floor(p);
-     float live=hash(cell+2.08);
-     vec2 d=fract(p)-vec2(hash(cell),hash(cell+1.))*.83-.085;
-     return smoothstep(.94,1.,live)*(.99-smoothstep(.015,.094,length(d)))*(.65+.35*cos(8.*u+live*303.));
-   }
-   void main(){
-     vec2 pt=v*vec2(ratio,1.);
-     float flash=pulse((u-1.428)*20.);
-     float tunnel=smoothstep(.4,1.04,u);
-     vec3 c=vec3(.003,.005,.025);
-     if(u<1.54){
-       vec2 a=pt-vec2(.18*sin(u*3.1),.074*cos(5.*u));
-       float r=length(a);
-       float j=fog(vec2(pt.x*2.+u*6.,pt.y*9.))+.3*fog(pt*14.-u*2.);
-       float halo=pulse(5.*(r-.29));
-       c+=vec3(.055,.02,.133)*halo*j+vec3(.015,.104,.19)*j*j*pulse(a.y*4.);
-       c+=mix(vec3(.08,.018,.16),vec3(.12,.48,.74),tunnel)*pulse(12.*r);
-       c+=vec3(.65,.9,1.)*pulse(42.*r)*tunnel;
-       c+=vec3(.4,.26,.6)*stars(a*66.);
-     }
-     if(u>1.32){
-       float reveal=smoothstep(1.38,1.57,u);
-       float rest=smoothstep(1.43,3.2,u),pull=smoothstep(2.76,3.52,u);
-       vec2 centre=vec2((.136-.088*rest)*min(1.68,ratio),.028+.082*rest);
-       vec2 a=pt-centre;
-       float size=(.382-.104*rest)*(1.-pull*.84)*min(1.,ratio*1.22);
-       float r=length(a)/size;
-       vec2 n=a/max(.0001,length(a));
-       float theta=atan(n.y,n.x);
-       float key=.56+.44*dot(n,vec2(.66,.75));
-       vec2 warp=rotate(-.15*u+1.06/max(.57,r))*a;
-       vec2 q=warp*3.9;
-       float h=silk(q+vec2(.05*u,2.7));
-       float lace=silk(q*2.9+n*h*1.52-vec2(.12*u,5.));
-       float clouds=smoothstep(.37,.88,h+.61*lace-.18);
-       float striation=pulse((r-1.18-.15*(h-.46))*3.);
-       vec3 ring=mix(vec3(.2,.51,1.),vec3(.31,.99,.84),.5+.5*sin(theta+.4));
-       vec3 sunset=mix(ring,vec3(1.,.74,.46),smoothstep(.62,1.,key));
-       vec3 voidColor=vec3(.001,.005,.026);
-       voidColor+=vec3(.08,.24,.56)*clouds*clouds;
-       voidColor+=vec3(.77,.92,1.)*(stars(warp*69.)+.45*stars(warp*119.))*(.4+clouds);
-       float edge=r-1.;
-       float bloom=pulse(edge*5.4)*(.2+2.8*pow(max(.01,lace),2.));
-       voidColor+=sunset*(bloom*.74+2.3*striation*clouds*clouds*(.4+key));
-       voidColor+=sunset*(.7+.7*key)*pulse((edge-.07*h)*22.);
-       voidColor+=vec3(.98,.98,.89)*pulse(edge*148.)*1.7;
-       voidColor+=ring*pulse((edge-.136-.015*sin(theta*7.+4.*u))*190.)*.43;
-       voidColor+=sunset*.23*pulse((edge-.36)*64.)*(.5+.5*cos(theta*52.+u*2.));
-       // Thin, rotating filaments curve around the event horizon.
-       vec2 beam=rotate(-.19+.092*rest)*a;
-       float bend=.14*size/(.21+abs(beam.x)/size);
-       float z=beam.y+bend-.045;
-       voidColor+=vec3(.38,.83,1.)*(.95*pulse(z*154.)+.25*pulse(z*32.))*(.18+lace);
-       voidColor=mix(vec3(.0005,.001,.007),voidColor,smoothstep(.971,1.002,r));
-       voidColor+=vec3(.24,.84,1.)*pulse(115.*edge)*1.27;
-       voidColor+=vec3(.73,1.,.93)*pull*(pulse(15.*a.y)*pulse(3.*a.x)+.32*pulse(length(a)*3.));
-       c=mix(c,voidColor,reveal);
-     }
-     gl_FragColor=vec4(c+vec3(.82,.95,1.)*flash*1.34,1.);
-   }`);
- space.name='水鏡蝕日';space.material.depthWrite=false;space.material.depthTest=false;space.renderOrder=-1200;
- space.material.uniforms.ratio=aspect;
- // Each filament travels down a perspective cylinder. Rotate that cylinder
- // across the line of sight, so the incoming bands open into a tunnel.
- const stream=put(batch(Array.from({length:Ue?548:978},(_,i)=>[i*2.39996323,(i*77%547)/547,(i*153%821)/821])),`
-   attribute vec3 cell;
-   uniform float ratio;
-   varying float brightness,seed;
-   void main(){
-     float a=cell.x+u*.21,rate=1.1+cell.y*1.47;
-     float turn=smoothstep(.34,1.02,u);
-     float flight=fract(cell.z+u*rate);
-     float front=sin(flight*3.14159265);
-     float band=step(.88,cell.y);
-     float wide=(.0012+.0025*cell.z+.005*band)*(.46+.54*front);
-     float size=(.055+.488*cell.y)*front;
-     vec2 dir=vec2(cos(a),sin(a));
-     vec2 straight=vec2((.5-flight)*ratio*1.88,(fract(cell.x*3.07)-.5)*1.47);
-     float depth=.016+1.51*flight*flight;
-     vec2 outp=dir*depth+vec2(.18*sin(u*3.1),.074*cos(5.*u));
-     vec2 p=mix(straight,outp,turn);
-     vec2 line=mix(vec2(-1.,.036*sin(u*7.)),dir,turn);
-     p+=line*position.x*size*mix(1.,depth*1.35,turn);
-     p+=vec2(-line.y,line.x)*position.y*wide*mix(1.,.22+depth,turn);
-     v=position.xy;seed=cell.y+cell.z*1.41;
-     brightness=front*smoothstep(.0,.19,u)*(1.-smoothstep(1.33,1.64,u));
-     gl_Position=vec4(p*2./vec2(ratio,1.),cell.y>.955?-.21:.9999,1.);
-   }`,`
-   varying float brightness,seed;
-   void main(){
-     float x=1.-abs(v.x),d=abs(v.y);
-     float streak=x*(.49*pulse(d*3.)+1.47*pulse(d*14.)+.16*(1.-d));
-     vec3 c=mix(vec3(.41,.04,1.),vec3(.06,.58,1.),smoothstep(.17,.88,fract(seed)));
-     if(seed>1.94)c=vec3(1.,.15,.5);
-     c+=vec3(.82,1.,1.)*pulse(d*18.);
-     gl_FragColor=vec4(c,brightness*streak);
-   }`,true);
- stream.material.uniforms.ratio=aspect;stream.renderOrder=6;
- return {space,stream,frame(u){aspect.value=Me.aspect;stream.visible=u<1.66}}
-}
-
-// The seal starts at his feet. Water, membrane and panels all share the
-// same origin and music clock, even on a dropped frame or a short skip.
-function bloomRoom103(b){
- const scene=b.scene,root=Le(scene),hidden=[],time={value:0};
- root.name='寂滅 ／ 界壁';root.visible=false;
- const rim=new As(0x63ffe7,4.5),key=new As(0xffde96,1.25),fill=new Lo(0x607797,0x30ae93,.84);
- rim.position.set(0,3,6);key.position.set(-6,4,-2);root.add(rim,key,fill);
- const basic=`
+// The floor and the vault overtake the live stage. The player remains at
+// the impact point. Only the camera and the actor's protective pose change.
+function unfold107(b,p){
+ const {sin,cos,hypot,max,min,PI}=Math;
+ const scene=b.scene,hero=p.mesh,root=Le(scene),home=p.getPosition().clone();
+ const origin=b.root.position.clone().setY(0);
+ const distance=hypot(home.x-origin.x,home.z-origin.z);
+ const yaw=distance>.001?Math.atan2(home.x-origin.x,home.z-origin.z):b.yaw;
+ const U={value:0},D={value:distance},Y={value:max(0,home.y-1)},S=It.smoothstep;
+ root.name="寂滅 ／ 天蓋";root.visible=false;
+ root.position.copy(origin);root.rotation.y=yaw;
+ const basis=`
+   uniform float u,reach,alt;
    varying vec2 v;
-   uniform float u;
    const float tau=6.28318531;
    float sat(float x){return clamp(x,0.,1.);}
    float pulse(float h){return exp(-abs(h));}
    float curve(float z){return 1.-(1.-z)*(1.-z);}
+   #ifdef FRAGMENT107
+   float line(float d,float w){
+     float a=max(0.00001,fwidth(d));
+     return (1.-smoothstep(w,w+a,abs(d)))*min(1.,2.*w/a);
+   }
+   #endif
+   float hash(vec2 q){
+     vec3 z=fract(q.xyx*vec3(.1031,.103,.0973));
+     z+=dot(z,z.yzx+31.32);return fract((z.x+z.y)*z.z);
+   }
+   float fog107(vec2 x){
+     vec2 p=floor(x),f=fract(x);f=f*f*(3.-2.*f);
+     return mix(mix(hash(p),hash(p+vec2(1.,0.)),f.x),
+                mix(hash(p+vec2(0.,1.)),hash(p+1.),f.x),f.y);
+   }
+   float foam(vec2 p){
+     mat2 m=mat2(1.64,1.22,-1.22,1.64);
+     float s=.54*fog107(p);
+     p=m*p;s+=.28*fog107(p+5.);
+     p=m*p;s+=.13*fog107(p);
+     return s+.065*fog107(m*p+71.);
+   }
+   float waveRadius107(){return (max(4.,reach)*min(1.,u/1.04)+max(0.,u-1.04)*(32.+.8*reach));}
  `;
- function put(g,vertex,fragment,blend=false){
-   const m=new te({uniforms:{u:time},side:Nt,depthWrite:!blend,...(blend?{blending:ue}:{}),
-     toneMapped:false,transparent:blend,vertexShader:basic+vertex,fragmentShader:basic+fragment});
-   m.forceSinglePass=true;
-   const o=new H(g,m);o.frustumCulled=false;root.add(o);return o
+ function put(g,vs,fs,blend=false){
+   const material=new te({uniforms:{u:U,reach:D,alt:Y},vertexShader:basis+vs,fragmentShader:"#define FRAGMENT107\n"+basis+fs,
+    side:Nt,transparent:blend,depthWrite:!blend,toneMapped:false,...(blend?{blending:ue}:{})});
+   material.forceSinglePass=true;
+   const obj=new H(g,material);root.add(obj);obj.frustumCulled=false;return obj
  }
  const water=put(new Ee(196,196),`
    void main(){v=(uv-.5)*196.;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}
@@ -30772,13 +30700,13 @@ function bloomRoom103(b){
      float aa=max(.001,fwidth(d));return (1.-smoothstep(width,width+aa,abs(d)))*min(1.,width*3./aa);
    }
    void main(){
-     float r=length(v),a=atan(v.y,v.x);
+     float r=length(v),a=atan(v.y,v.x); if(r>waveRadius107()+.21*sin(13.*a+u*11.)+.13)discard;
      float span=1.2+18.*curve(sat(u*.61))+.8*u;
      float x=r/span;
      float swell=sin(r*3.-u*8.)+.5*sin(8.*r-u*7.2);
      float l=sin(v.x*2.+u)*.9+sin(v.y*5.-u)*.3+sin(v.x*6.+v.y*4.-u*.5)*.24;
      float wave=sin(2.8*r-9.*u+.4*l+.8*swell);
-     float front=r-(u*23.+.24);
+     float front=r-(waveRadius107());
      float wake=r-((u-.96)*32.);
      float ray=sin(a*36.+.1*sin(2.*u))+sin(a*102.)*.42;
      float p=a+.14*u;
@@ -30797,37 +30725,91 @@ function bloomRoom103(b){
      c+=vec3(.56,1.,.81)*(.85*lines+braid)+vec3(1.,.64,.28)*teeth*1.7;
      c+=vec3(.1,1.,.85)*(pulse(front*.53)+pulse(wake*.54))*(.84+.4*wave+.18*ray);
      c+=vec3(.85,1.,.85)*(pulse(front*2.)+pulse(wake*1.3));
-     c*=smoothstep(-.7,.7,u*31.+1.-r);
+     c*=smoothstep(-.7,.7,waveRadius107()+.33-r);
      c+=vec3(.8,1.,.7)*pulse(1.45*r)*pulse(2.*u);
      c*=.4+.6*smoothstep(.15,1.25,length(v*vec2(1.,.62)));
      gl_FragColor=vec4(c,1.);
    }
  `);
- water.rotation.x=-Math.PI/2;water.position.y=.018;
- const shell=put(new Ee(1,1,112,48),`
+ water.rotation.x=-Math.PI/2;water.position.y=.075;
+
+ // The expanding edge carries a thin crest of gold and a vertical spray.
+ const front=put(new Ee(1,1,168,12),`
+   void main(){
+     v=uv;float a=uv.x*tau;
+     float h=uv.y*(.48+.15*sin(a*27.+u*7.)+.09*cos(a*9.)+.52*pow(.5+.5*cos(a*39.-u*16.),6.));
+     float r=waveRadius107()-.32*uv.y+.19*sin(13.*a+u*11.);
+     vec3 pos=vec3(r*cos(a),.08+h,r*sin(a));
+     gl_Position=projectionMatrix*modelViewMatrix*vec4(pos,1.);
+   }`,`
+   void main(){
+     float bars=pow(.5+.5*cos(150.*tau*v.x+v.y*2.),6.);
+     vec3 c=mix(vec3(.04,1.1,.88),vec3(1.26,.92,.48),bars);
+     gl_FragColor=vec4(c,(1.-v.y)*(1.-v.y)*(.32+bars+.72*pulse(v.y*13.)));
+   }`,true);
+ // A hemispherical membrane rises from the rim of the floor. The remaining
+ // aperture is real open space: until the last petal closes, the player can
+ // see the actual hall rafters or the night sky through it.
+ const canopy=put(new Ee(1,1,192,72),`
+   varying vec3 ray;
    void main(){
      v=uv;
      float a=uv.x*tau,h=uv.y*tau*.25;
-     float r=3.+52.*curve(sat((u-1.86)*.72));
-     vec3 p=vec3(cos(a)*cos(h),sin(h)*.86,sin(a)*cos(h))*r;
-     gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
-   }
- `,`
+     ray=vec3(cos(a)*cos(h),sin(h),sin(a)*cos(h));
+     float width=13.+reach*.68;
+     vec3 pos=vec3(0.,.02,reach*.62)+ray*vec3(width,width*.84+alt,width);
+     gl_Position=projectionMatrix*modelViewMatrix*vec4(pos,1.);
+   }`,`
+   varying vec3 ray;
    void main(){
-     float h=v.y,a=v.x*tau;
-     float top=(u-2.80)*1.39;
-     float edge=h-top+.013*cos(a*24.)+.07*cos(a*6.+u);
-     float t=a*36.,s=h*134.;
-     float lines=pulse(6.*sin(t+s*.15))+pulse(6.*sin(t-s*.15));
-     float air=pow(.5+.5*sin(t*1.5+sin(3.*a+u*4.)),7.);
-     float lip=pulse(edge*30.)+.23*pulse(edge*6.);
-     vec3 c=vec3(.05,.54,.58)*(.23+.29*lines+.33*air)*(1.-h*.68);
-     c+=vec3(.36,1.,.81)*lip+vec3(1.,.8,.52)*pulse(87.*edge);
-     gl_FragColor=vec4(c,(1.-smoothstep(-.02,.1,edge))*(1.-smoothstep(3.44,3.97,u)));
-   }
- `,true);
- // Each cell is an independent four-vertex panel. No object allocation
- // or scene traversal per panel during the ascent.
+     vec3 n=normalize(ray);
+     float a=atan(n.z,n.x),h=v.y,rad=length(n.xz);
+     float seed=sin(6.*a+.48*u);
+     float q=.5+.5*cos(a*12.+1.4*h-.55*u);
+     float petal=pow(max(q,0.),.48);
+     float waveHeight=smoothstep(.79,3.61,u)*1.085-.045;
+     float w=smoothstep(.01,.35,waveHeight)*(1.-smoothstep(.89,1.04,waveHeight));
+     float slit=1.-h;
+     float rim=h-waveHeight-(.13*(petal-.4)+.021*seed+.018*sin(a*24.-u*3.6))*w;
+     vec2 drift=vec2(n.x+n.z*.53,n.z-n.x*.37)+vec2(n.y*.49,n.y*.61);
+     float f=foam(3.3*drift+vec2(.21*u,.02*u));
+     float g=foam(11.*drift+vec2(f*2.-u*.34,f+u*.32));
+     rim+=.083*(g-.49)*(1.-smoothstep(.84,1.,h));
+     if(rim>.013)discard;
+     float arc=a+.045*sin(7.*h-u)+.06*u;
+     float seam=sin(arc*12.)*max(rad,.01);
+     float hair=line(seam,.006);
+     float ribs=line((h-.19-.58*petal)*rad,.0018)+line((h-.21-.58*petal)*rad,.0007);
+     float silk=pow(max(.0,.48+.48*sin(arc*48.+g*3.)),6.);
+     float veil=smoothstep(.41,.96,f*.72+g*.53);
+     vec3 c=mix(vec3(.002,.005,.018),vec3(.025,.16,.19),veil);
+     c+=vec3(.06,.36,.27)*veil*veil*(.83+.26*sin(arc*19.-h*3.));
+     c+=vec3(.034,.15,.139)*silk*smoothstep(.05,.7,rad);
+     float h1=.5+.5*sin(a*8.+u*.7);
+     vec3 gold=vec3(1.,.71,.32),jade=vec3(.09,1.,.82);
+     c+=(gold*.58*ribs+jade*.37*hair)*smoothstep(.05,.3,rad);
+     float top=1.-smoothstep(.3,.85,rad);
+     float outer=line(rad-.46,.0019)+line(rad-.44,.0006)+line(rad-.33,.0014);
+     float d=rad-.207-.109*pow(.5+.5*cos(a*12.+u),.53);
+     float lotus=line(d,.002)+line(d+.015,.0012)+line(rad-.092-.154*pow(.5-.5*cos(a*12.+u),.57),.001);
+     float teeth=line(sin(96.*a+u)*.003,.00034)*smoothstep(.352,.357,rad)*(1.-smoothstep(.392,.398,rad));
+     c+=gold*(outer*.66+lotus*.96+teeth*.48)*top;
+     c+=jade*(.59*pulse(d*44.)+.23*pulse(44.*(rad-.44)))*top;
+     vec2 stars=drift*88.;
+     vec2 id=floor(stars),xy=fract(stars)-.5;
+     c+=vec3(.41,1.,.86)*smoothstep(.86,1.,hash(id))*pulse(16.*length(xy))*(.9+.68*sin(hash(id+8.)*90.+4.*u));
+     // A rolling luminous lip. The interior stays dark so the rim reads
+     // clearly against both bright city billboards and the lantern hall.
+     vec3 edge=mix(jade,gold,smoothstep(.51,.82,g+.18*h1));
+     c+=edge*(.48*pulse(10.*rim)+1.18*pulse(39.*rim))*(1.3*g+.32);
+     c+=vec3(1.52,1.48,1.02)*pulse(rim*221.);
+     c+=edge*line(rim+.022,.0011)*.83;
+     float close=smoothstep(3.24,3.64,u);
+     c+=vec3(.6,1.,.89)*close*(1.2*pulse(12.*rad)+.49*pulse(19.*(rad-.08)));
+     gl_FragColor=vec4(c,1.);
+   }`);
+ // White filter cassettes close inward from the perimeter over the sealed
+ // sky. The stagger follows the arch and ends directly above the player.
  function batch(seeds){
    const xyz=[],code=[],idx=[],g=new re();
    for(const seed of seeds){
@@ -30838,28 +30820,22 @@ function bloomRoom103(b){
    g.setAttribute('position',new Yt(xyz,3));g.setAttribute('cell',new Yt(code,3));g.setIndex(idx);
    return g
  }
- const well=darkTea105(put,batch);
  const cells=[];
- for(let f=0;f<5;f++)for(let j=0;j<(f===4?16:6);j++)for(let i=0;i<16;i++)cells.push([i,j,f]);
+ for(let j=0;j<18;j++)for(let i=0;i<18;i++)cells.push([i,j,4]);
  const tiles=put(batch(cells),`
    attribute vec3 cell;varying float k,bank,seed;
    void main(){
      v=position.xy;
-     vec2 grid=cell.xy-7.5;float a=cell.z*tau*.25;
+     vec2 grid=cell.xy-8.5;
      seed=fract(sin(dot(cell,vec3(16.1,27.72,3.91)))*6235.79);
-     bool roof=cell.z>3.5;
-     float delay=roof?3.26+.29*(1.-max(abs(grid.x),abs(grid.y))*.13):2.90+cell.y*.079+.12*abs(grid.x)*.13;
-     k=sat((u-delay-seed*.115)/.414);bank=roof?1.:0.;
+     float range=length(grid)/12.;
+     float delay=3.04+.64*(1.-range*range);
+     k=sat((u-delay-seed*.047)/.24);bank=1.;
      float f=curve(k);
-     vec2 t=v*f*.495;
-     vec3 p;
-     if(roof){
-       p=vec3((grid.x+t.x)*6.,30.+(1.-f)*(16.+seed*21.+t.y*6.),(grid.y+t.y)*6.);
-     }else{
-       float r=48.-(1.-f)*(17.+seed*17.);
-       float x=6.*(grid.x+t.x);
-       p=vec3(x*cos(a)+r*sin(a),5.*(cell.y+.5+t.y)-(1.-f)*(16.+seed*8.),r*cos(a)-x*sin(a));
-     }
+     vec2 t=v*f*.493;
+     float pitch=(13.+.68*reach)/8.8;
+     vec3 p=vec3((grid.x+t.x)*pitch,(13.+.68*reach)*(.64-.43*range*range)+alt+
+       (1.-f)*(pitch*1.15+t.y*pitch),reach+.64*pitch+(grid.y+t.y)*pitch);
      gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
    }
  `,`
@@ -30867,24 +30843,25 @@ function bloomRoom103(b){
    void main(){
      vec2 w=abs(v);float edge=max(w.x,w.y);
      float rim=smoothstep(.91,.99,edge),inset=pulse(84.*(edge-.81));
-     vec3 c=mix(vec3(.035,.12,.19),vec3(.48,.64,.71),k)*(.72+seed*.2);
+     vec3 c=mix(vec3(.035,.12,.19),vec3(.26,.42,.52),k)*(.72+seed*.2);
      float lamp=(1.-smoothstep(.08,.17,abs(w.x-.55)))*(1.-smoothstep(.61,.74,w.y))*bank;
      c+=vec3(.68,.95,1.)*(rim+inset*.35+lamp*.95)*(.46+.54*k);
      c+=vec3(.48,1.,.83)*pulse(10.*(k-.78));
      gl_FragColor=vec4(c,1.);
    }
  `);
+
  const sparks=put(batch(Array.from({length:Ue?410:970},(_,i)=>[i*2.399961,(i*47%191)/191,(i*13%107)/107])),`
    attribute vec3 cell;varying float alpha,tint;
    void main(){
      v=position.xy;
-     float age=max(0.,u-.22-cell.y*1.64),a=cell.x+.31*age;
-     float r=(2.2+cell.y*17.)*curve(sat(age*1.55))+.65*age*age;
+     float age=max(0.,u-.02-cell.y*1.45),a=cell.x+.31*age;
+     float r=cell.y*(reach+7.)+.95*age;
      float h=age*(.55+cell.z*1.67)*(.4+age*1.8);
      vec4 p=modelViewMatrix*vec4(cos(a)*r,h,sin(a)*r,1.);
      tint=cell.y;
-     alpha=smoothstep(0.,.32,age)*(1.-smoothstep(20.,38.,h))*smoothstep(1.,3.,-p.z);
-     p.xy+=position.xy*(.022+cell.z*.042)*vec2(.55,1.+age*age*.86);
+     alpha=smoothstep(0.,.23,age)*(1.-smoothstep(20.,38.,h))*smoothstep(1.,3.,-p.z);
+     p.xy+=position.xy*(.022+cell.z*.042)*vec2(.55,1.+age*age*.29);
      gl_Position=projectionMatrix*p;
    }`,`
    varying float alpha,tint;
@@ -30892,271 +30869,92 @@ function bloomRoom103(b){
      vec3 c=mix(vec3(.13,.97,.9),vec3(1.,.7,.25),step(.52,tint));
      gl_FragColor=vec4(c*1.63,alpha*max(0.,1.-dot(v,v)));
    }`,true);
- let old=null,prime=0;
- function warm(){
-   if(!old)frame(0);
-   // Bind the exact lights, fog, buffer format and attributes of this shot.
-   const o=[well.space,well.stream,water,shell,sparks,tiles,b.doom.art.outfit,b.doom.art.shade][prime++];
-   if(o){const list=[];o.traverse(m=>list.push(m));warmCasts101(list,false)}
-   return prime>=8
- }
- function frame(u){
-   if(!old){
-     old=[scene.background,scene.fog,scene.environmentIntensity];
-     for(const c of scene.children)if(c!==b.root&&c!==root&&c.visible){hidden.push(c);c.visible=false}
-     scene.fog=null;scene.background=new lt(0x020612);scene.environmentIntensity=.11;
-     root.visible=true
-   }
-   root.position.copy(b.root.position);root.rotation.y=b.yaw;
-   time.value=u;well.frame(u);
-   shell.visible=u>2.81&&u<3.97;tiles.visible=u>2.89;
-   water.visible=u>1.39;sparks.visible=u>1.43;
-   const e=(a,z)=>It.smoothstep(u,a,z);
-   const bend=e(.19,1.315),rest=e(1.43,3.04),seal=e(2.86,4);
-   const surge=Math.exp(-Math.abs(u-1.43)*16);
-   // Side-on motion flips into reverse perspective. The camera almost
-   // stops here, allowing the horizon and his outline to separate.
-   const theta=-1.52+1.28*bend+.42*rest-.23*seal;
-   const r=(6.18+4.96*bend+2.8*rest+13.*seal)*Math.min(1.53,Math.max(1,1.08/Me.aspect));
-   const y=3.26-1.61*bend+.59*rest+.74*seal;
-   const look=4.03-.37*bend+.21*rest+12.64*seal;
-   const pan=(.81+1.95*bend-1.21*rest)*(1-seal)*Math.min(1,Me.aspect);
-   Me.position.copy(root.localToWorld(new A(Math.sin(theta)*r,y,-Math.cos(theta)*r)));
-   Me.lookAt(root.localToWorld(new A(-Math.cos(theta)*pan,look,6*seal-Math.sin(theta)*pan)));
-   Me.rotateZ((-.012-.155*Math.sin(3.14159*bend)+.025*rest)*(1-seal));
-   Me.fov=39+19*bend-8*rest+25*seal+11*surge;Me.updateProjectionMatrix();
-   rim.intensity=2.5+2.62*bend+6*surge+.43*seal;
-   rim.color.setRGB(.27,.64,.97);
-   key.intensity=1.44-1.22*bend+.86*seal;
-   fill.intensity=.42-.39*bend+.51*seal;
-   scene.environmentIntensity=.13-.11*bend+.08*seal;
- }
- function dispose(){
-   if(old){
-     for(const c of hidden)c.visible=true;
-     [scene.background,scene.fog,scene.environmentIntensity]=old
-   }
-   releaseKnot(root)
- }
- return {frame,dispose,warm}
-}
 
-// The same actor is on both sides of the aperture. Only its render rig moves
-// while the fight is paused. The chamber is still the sole physics handoff.
-function drawnInto106(b,p,seal){
- const hero=p.mesh,actor=p.actor,origin=b.root.position;
- const {sin,cos,min,max,PI}=Math,step=It.smoothstep;
- const rig=Le(b.scene);rig.name='水鏡 ／ 引渡';rig.visible=false;
- const saved=hero.quaternion.clone(),bodyAtCut=hero.position.clone();
- let arrived=false;
- const fxMap=b.doom.art.swords[0].glint.material.map;
- const make=(geo,c)=>{const o=new H(geo,new Tt({color:c,side:Nt,toneMapped:false,
-    depthWrite:false,blending:ue,transparent:true}));rig.add(o);o.frustumCulled=false;return o};
- const glow=(c)=>{const o=new qn(new Un({map:fxMap,color:c,transparent:true,depthWrite:false,blending:ue,toneMapped:false}));
-   rig.add(o);return o};
- const heart=glow(0x65ffed),gate=glow(0xb7fff2);
- const ripples=[0,1,2].map(i=>make(new Fn(.98-i*.014,1,96),i===1?0xffdf84:0xa3fff9));
- const lines=[],N=56;
- // Two filaments are visibly tethered to the caster, then tighten into
- // the eye of the vortex. A narrow core and a wider edge share each path.
- for(let i=0;i<4;i++){
-   const geometry=new re(),at=new Yt(new Float32Array((N+1)*6),3),ix=[];
-   for(let j=0;j<N;j++){const k=j*2;ix.push(k,k+1,k+2,k+2,k+1,k+3)}
-   geometry.setAttribute('position',at);geometry.setIndex(ix);
-   lines.push({at,obj:make(geometry,[0x91fff4,0xffdc87,0x008bbd,0x31d5ff][i])})
+ const spot=new A(),target=new A(),eye=new A(),at=new A(),dir=new A(),up=new A(),right=new A();
+ function point(v,x,y,z){return v.set(x*cos(yaw)+z*sin(yaw),y,z*cos(yaw)-x*sin(yaw)).add(origin)}
+ function guard(dt,t,shield,look){
+    const air=p.flying||home.y>1.66;
+    p.actor.pose(dt,t,{grounded:!air,flying:air,pitch:-.4*look,speed:0,wind:.23+.7*shield,pressure:.47*shield});
+    const arm=p.actor.arms?.[0];
+    if(arm?.shoulder){
+      arm.shoulder.rotation.x+=1.13*shield;
+      arm.shoulder.rotation.z-=.43*shield;
+      if(arm.elbow)arm.elbow.rotation.x+=.87*shield
+    }
+    if(p.actor.head?.rotation)p.actor.head.rotation.x-=.49*look
  }
- const motes=Array.from({length:Ue?14:24},(_,i)=>glow(i%3?0xb4fff9:0xffce7a));
- const hand=new A(),mid=new A(),goal=new A(),side=new A(),up=new A(),path=new A(),aim=new A();
- const eye=new A(),target=new A(),dst=new A(),resting=new A();
- const down=new Ve();
- function local(out,x,y,z){
-   const s=sin(b.yaw),c=cos(b.yaw);
-   return out.set(x*c+z*s,y,z*c-x*s).add(origin)
+ // Low over-shoulder tracking shot: incline the lens towards the zenith.
+ // The player stays in the lower part of the frame as the roof closes.
+ function overhead(f,tilt,roll,rc){
+   const a=yaw+.16+.49*f,L=3.85-2.35*f,portrait=max(1,1.04/Me.aspect);
+   const pitch=tilt*PI/180;
+   dir.set(-sin(a)*cos(pitch),sin(pitch),-cos(a)*cos(pitch));
+   right.set(cos(a),0,-sin(a));up.crossVectors(right,dir);
+   at.copy(hero.position);at.y+=.19+.46*f;
+   eye.copy(at).addScaledVector(dir,-L*portrait)
+     .addScaledVector(right,(.98-.63*f)*min(1,Me.aspect))
+     .addScaledVector(up,1.04-.21*f);
+   eye.y=max(.16,eye.y);
+   Me.position.copy(eye);Me.lookAt(target.copy(eye).add(dir));
+   Me.rotateZ(roll);Me.fov=rc;Me.updateProjectionMatrix()
  }
- function cone(out,x,y,z){
-   const height=2*z*Math.tan(Me.fov*PI/360);
-   return out.set(x*height,y*height,-z).applyQuaternion(Me.quaternion).add(Me.position)
- }
- function tether(t,amount,travel,strength){
-   const live=amount>.001;
-   for(const {obj} of lines)obj.visible=live;
-   heart.visible=live;gate.visible=live;
-   for(const o of motes)o.visible=live;
-   if(!live)return;
-   mid.copy(hero.position);mid.y+=.09;
-   hand.copy(goal);mid.lerp(goal,1-travel);
-   path.subVectors(hand,mid);
-   side.set(0,1,0).cross(path);
-   if(side.lengthSq()<.0001)side.set(1,0,0);
-   side.normalize();up.crossVectors(path,side).normalize();
-   const width=min(.93,path.length()*.053);
-   for(let j=0;j<=N;j++){
-     const f=j/N,arc=sin(f*PI),a=f*(strength?10:6.5)-t*5.3;
-     const radius=(.19*(1-f)+arc*width*(strength?.69:1.04))*(.8+.16*sin(f*13.-t*7));
-     const bow=arc*(strength?.32:1.5)*(1-step(t,.2,1.02));
-     for(let s=0;s<2;s++){
-       const n=s?1:-1;
-       dst.copy(mid).addScaledVector(path,f).addScaledVector(side,radius*n*cos(a)).addScaledVector(up,radius*n*sin(a));
-       dst.y-=bow;
-       for(let k=0;k<2;k++){
-         const {at}=lines[s+2*k];
-         const w=(k?.062:.013)*(.51+.47*arc+.23*sin(f*38-t*13))*(strength?1+f*3:1);
-         at.setXYZ(2*j,dst.x-w*(up.x+side.x),dst.y-w*(up.y+side.y),dst.z-w*(up.z+side.z));
-         at.setXYZ(2*j+1,dst.x+w*(up.x+side.x),dst.y+w*(up.y+side.y),dst.z+w*(up.z+side.z));
-       }
-     }
-   }
-   lines.forEach(({at,obj},i)=>{at.needsUpdate=true;obj.material.opacity=amount*(i<2?.92:.21)});
-   heart.position.copy(mid);heart.material.opacity=.74*amount;heart.scale.setScalar(.89+.2*cos(t*12));
-   gate.position.copy(hand);gate.material.opacity=.82*amount;gate.scale.setScalar(strength?6.4:.74);
-   for(let i=0;i<motes.length;i++){
-     const m=motes[i],k=(i*.618034+t*(strength?.86:1.54))%1,angle=i*2.4-t*3.4;
-     const r=(.21+.78*sin(k*PI))*(.45+(i%6)*.19)*width;
-     m.position.copy(mid).addScaledVector(path,k).addScaledVector(side,r*cos(angle)).addScaledVector(up,r*sin(angle));
-     m.material.opacity=amount*sin(PI*k);
-     m.scale.setScalar((.05+.029*(i%4))*(1+k*(strength?4:.2)))
-   }
- }
- function rings(pos,base,age,radius,alpha,vertical=false){
-   for(let i=0;i<3;i++){
-     const o=ripples[i],k=age-i*.098;
-     o.visible=k>0&&k<1&&alpha>.003;
-     if(!o.visible)continue;
-     o.position.copy(pos);o.position.y+=base+i*.024;
-     if(vertical)o.quaternion.copy(Me.quaternion);
-     else o.rotation.set(-PI/2,0,0);
-     o.scale.setScalar(.12+radius*(1-(1-k)**2));
-     o.material.opacity=alpha*(1-k)**1.5
-   }
- }
- // Use the selected loadout's own pose system first so cloth, staff, blades
- // and accessories remain attached. Blend a braced step into a reaching pose.
- function struggle(dt,t,lift,brace,settle){
-   const twist=sin(7.6*t),stretch=lift*(.88+.12*twist);
-   actor.pose(dt,t,{grounded:lift<.22&&!p.flying,wind:.18+.81*lift,speed:0,pitch:.26*brace-.41*lift,pressure:lift});
-   for(const [i,arm]of (actor.arms||[]).entries()){
-     const s=i?1:-1;
-     arm.shoulder.rotation.x+=(i?.41:1.15)*brace+stretch*(i?-.47:1.83)+settle*.4;
-     arm.shoulder.rotation.z+=s*(.19*brace+(.64+.25*s*twist)*lift+.27*settle);
-     arm.elbow.rotation.x+=(.61*brace-.22*stretch)*(i?.6:1);
-   }
-   for(const [i,leg]of (actor.legs||[]).entries()){
-     if(!leg.hip||!leg.knee)continue;
-     leg.hip.rotation.x+=(i?-.25:.56)*brace+(.19*twist-.25)*lift+.53*settle;
-     leg.knee.rotation.x-=.38*brace+.8*settle
-   }
- }
- function transit(u,dt){
-   const e=(a,z)=>step(u,a,z),wide=max(1,1.47/Me.aspect);
-   const airborne=p.flying?1:0;
-   hero.visible=u<3.14;rig.visible=u<3.4;
-   if(u<1.428){
-     const spring=e(.19,.65),jerk=e(.51,.89),lift=e(.37,1.27),rush=e(.65,1.42);
-     const strain=spring*(1-rush),braced=e(0,.19)*(1-jerk);
-     const x=-.13-.79*jerk,y=.92+airborne*.57+.14*spring+2.53*lift-.11*braced;
-     const z=5.28+.34*spring-1.34*jerk-.96*rush;
-     local(hero.position,x,y,z);
-     hero.rotation.set(-.25*braced+.36*strain+.63*rush,b.yaw-.52-.82*rush,-.32*strain-.61*rush,'YXZ');
-     struggle(dt,u,airborne||lift,braced,0);
-     // Track the feet leaving the surface. Close the distance on the
-     // second impulse and roll into the reverse angle at the white flash.
-     const h=2.08+.86*lift;
-     local(target,-.12-jerk*.68,2.98+.35*lift,2.84+1.03*jerk-.83*rush);
-     local(eye,-8.87+4.89*jerk+.79*rush,h-.61*spring+.27*rush,2.48+3.18*rush);
-     Me.position.copy(eye.sub(target).multiplyScalar(wide).add(target));
-     Me.lookAt(target);Me.rotateZ(-.048*spring+.23*rush);
-     Me.fov=44+8*jerk+8*rush;Me.updateProjectionMatrix();
-     seal.focus.getWorldPosition(goal);
-     tether(u,e(.025,.19)*(1-e(1.31,1.42)),e(.025,.24),false);
-     local(resting,-.18,0,5.48);
-     rings(resting,.045,(u-.035)*.92,2.22,.98);
+ function frame(u,dt){
+   restore();root.visible=true;hero.visible=true;U.value=u;
+   water.visible=u>.001;front.visible=u<2.2;
+   canopy.visible=u>.74;tiles.visible=u>3.01;sparks.visible=u>.03;
+   const e=(a,z)=>S(u,a,z);
+   const lift=e(.79,1.37),look=e(1.18,2.97);
+   guard(dt,u,e(.46,1.03)*(.78+.22*look),look);
+   if(u<1.31){
+     const turn=e(0,1.52),y=max(2.68,.56*home.y+1.75);
+     const fov=46+7*turn;
+     const size=max(8.25,(y+1.28)*2.24,(distance+4.4)/(.79*Me.aspect));
+     const r=size*(1.12-.16*turn),a=-1.36-.38*turn;
+     point(eye,sin(a)*r,3.24+1.7*(1-turn)+max(0,home.y-2)*.69,distance*.5+cos(a)*r);
+     point(target,0,y-.5*turn,distance*(.45+.12*turn));
+     Me.position.copy(eye);Me.lookAt(target);Me.rotateZ(-.058+.075*turn);
+     Me.fov=fov;Me.updateProjectionMatrix()
    }else{
-     const drift=e(1.43,3.2),sling=e(1.49,2.98),pull=e(2.76,3.52);
-     const dx=(.136-.088*drift)*min(1.68,Me.aspect),dy=.028+.082*drift;
-     const r=.5*PI*sling,curve=sin(PI*sling);
-     // The exit ray is the actual projected centre used by darkTea105.
-     // Recede along it in metres without shrinking or stretching the rig.
-     const depth=(3.35+1.18*sling+37*sling**4)*max(1,.97/Me.aspect);
-     const off=min(.169,Me.aspect*.166);
-     cone(hero.position,dx+off*cos(r)+.043*curve,dy-.129*(1-sling)+.122*curve,depth);
-     cone(goal,dx,dy,56);
-     hero.rotation.set(-.53-.6*sling-.12*sin(u*8),b.yaw-.42+1.95*sling,
-       .42-.56*curve+3.91*sling,'YXZ');
-     if(hero.visible)struggle(dt,u,1,0,0);
-     tether(u,e(1.44,1.64)*(1-e(2.68,3.04)),1,true);
-     cone(resting,dx,dy,43);
-     rings(resting,0,(u-2.84)*1.58,10.5,1-pull,true);
-     if(u>2.76){
-       gate.visible=true;gate.position.copy(resting);
-       const hit=Math.exp(-Math.abs(u-3.08)*15);
-       gate.scale.setScalar(4+23*hit);gate.material.opacity=.28+hit
-     }
+     const s=e(1.33,3.54),fast=e(1.32,2.35);
+     overhead(s,8+73*s,-.039+.115*sin(PI*s),63+16*fast+5*e(3.42,3.86))
    }
  }
- function exit(){
-   rig.visible=false;hero.visible=true;
-   hero.position.copy(bodyAtCut);hero.quaternion.copy(saved)
+ function ceiling(dt,t){
+   const f=S(t,19.73,20.51);
+   guard(dt,t,.9*(1-f),1-f);
+   overhead(1-.92*f,76-61*f,.041*(1-f),78-15*f)
  }
- function anchor(){
-   arrived=true;resting.copy(hero.position);down.copy(hero.quaternion)
+ // Cache the live stage programs first. For the chamber's warm pass
+ // borrow its three light types, then restore the exact visible scenery.
+ const lamps=Le(scene);lamps.visible=false;
+ lamps.add(new As(0xffffff,1),new As(0xffffff,1),new Lo(0xffffff,0xffffff,1));
+ const stash=[];let saved=null,prime=0;
+ function restore(){
+   if(!saved)return;
+   for(const node of stash)node.visible=true;
+   scene.fog=saved.fog;saved=null;stash.length=0;lamps.visible=false;
  }
- function fall(clock,dt){
-   const v=clock-19.73;
-   hero.visible=v>=0;rig.visible=v>=0&&v<1.46;
-   if(v<0)return;
-   const u=min(1,v/.73),settle=step(v,.696,.802)*(1-step(v,.81,1.09));
-   const fall=1-step(v,.55,.755),swing=1-step(v,.02,.74);
-   hero.position.copy(resting);
-   hero.position.y+=11.42*(1-u*u)-.187*settle;
-   hero.position.x+=sin(b.yaw)*1.82*(1-u);
-   hero.position.z+=cos(b.yaw)*1.82*(1-u);
-   hero.rotation.set(-.67*swing-.55*settle,b.yaw-.81*swing,-.74*swing+.08*settle,'YXZ');
-   hero.quaternion.slerp(down,step(v,.87,1.12));
-   if(v<1.12)struggle(dt,clock,fall,0,settle);
-   if(v<.922){
-     const vert=1-u*u,dist=max(1,1.13/Me.aspect),wide=.38+u*.74+.19*step(v,.72,.99);
-     aim.copy(hero.position);aim.y+=.17+.55*vert;
-     const a=b.yaw+wide,L=dist*(4.79+1.14*vert);
-     eye.copy(aim);eye.x+=sin(a)*L;eye.z+=cos(a)*L;
-     eye.y=resting.y+.78+vert*5.97-.59*settle;
-     Me.position.copy(eye);Me.lookAt(aim);
-     Me.fov=51+5*vert;Me.rotateZ(-.139*vert+.045*settle);Me.updateProjectionMatrix()
+ function warm(primeRoom,sign){
+   const item=[water,front,canopy,tiles,sparks,hero][prime++];
+   if(item){
+     const list=[];item.traverse(o=>list.push(o));
+     warmCasts101(list,false);return false
    }
-   if(v<1.46){
-     const impact=step(v,.682,.737);
-     rings(resting,-.791,(v-.682)*1.44,4.37,.87*impact);
-     const height=1.04+11.1*(1-u*u);
-     gate.visible=v<.47;gate.position.copy(resting);gate.position.y+=13.6;
-     gate.scale.setScalar(5.8+v*5);gate.material.opacity=1-step(v,.04,.47);
-     heart.visible=v>.68;heart.position.copy(resting);heart.position.y-=.44;
-     heart.scale.setScalar(4.46);heart.material.opacity=.81*impact*(1-step(v,.737,.91));
-     for(const {obj}of lines)obj.visible=false;
-     for(let i=0;i<motes.length;i++){
-       const m=motes[i],a=i*2.39996,seed=(i*67%89)/89;
-       const r=.43+seed*.66+max(0,v-.716)*6.8;
-       m.position.copy(resting);
-       m.position.x+=cos(a)*r+sin(b.yaw)*1.82*(1-u);
-       m.position.z+=sin(a)*r+cos(b.yaw)*1.82*(1-u);
-       m.position.y+=v<.716?height+seed*1.53:-.71+sin(min(1,(v-.716)*2.04)*PI)*(.4+seed*.74);
-       m.material.opacity=.9*(1-step(v,.9,1.28));m.scale.setScalar(.07+seed*.11)
-     }
+   if(!saved){
+     saved={fog:scene.fog};scene.fog=null;
+     for(const o of scene.children)if(o.visible&&o!==b.root){stash.push(o);o.visible=false}
+     lamps.visible=true
    }
+   const visible=sign.focus.visible;
+   sign.focus.visible=false;
+   try{const ready=primeRoom();if(ready)restore();return ready}
+   finally{sign.focus.visible=visible}
  }
- function warm(){
-   const list=[];rig.traverse(m=>list.push(m));hero.traverse(m=>list.push(m));
-   warmCasts101(list,false)
- }
- function dispose(){
-   releaseKnot(rig);
-   hero.visible=true;
-   hero.position.copy(arrived?resting:bodyAtCut);hero.quaternion.copy(arrived?down:saved);
-   actor.pose(0,li,{grounded:!p.flying,flying:p.flying,speed:0,pitch:p.pitch})
- }
- return {transit,exit,anchor,fall,warm,dispose}
+ function dispose(){restore();releaseKnot(root);releaseKnot(lamps)}
+
+ return {warm,frame,ceiling,dispose}
 }
 
-// Run the rite on an isolated clock. Gameplay, invulnerability, projectiles,
-// movement and cooldown timers do not advance until the camera returns.
 function doomRite97(b,p,ui){
  const {overlay,title,vow,veil,room}=ui,d=b.doom,J=d.joints;
  const {sin,cos,PI,min,max,exp,atan2}=Math;
@@ -31164,7 +30962,7 @@ function doomRite97(b,p,ui){
  const zoom=Me.fov,startYaw=b.yaw,home=p.getPosition().sub(src);
  const turn=atan2(home.x,home.z)-startYaw,angle=home.lengthSq()<.02?0:atan2(sin(turn),cos(turn));
  const entry=d.origin,focusLock=p.focusPart,wasAuto=p.autoFocus;
- let expansion=null,prefetched=false,t=0,clock=0,tea=null,done=false,sealed=false;
+ let expansion=null,ceiling107=null,prefetched=false,t=0,clock=0,tea=null,done=false,sealed=false;
  const e=(a,c)=>It.smoothstep(t,a,c),env=(a,m,h,z)=>e(a,m)*(1-e(h,z));
  const short=calmFlight.matches&&!d.replay105;
  const eyes=()=>J.head.localToWorld(new A(0,.108,.122));
@@ -31200,7 +30998,7 @@ function doomRite97(b,p,ui){
  skip.onclick=stop;
  const sign=d.hands103||doomSignet97(d),audio=doomRiteAudio97(d);
  d.hands103=null;sign.pin.visible=true;
- const passage=drawnInto106(b,p,sign);let ready106=false;
+
  // Three rig lights replace three dormant hit flashes while physics is
  // suspended. Keep the main scene on the exact same lighting program.
  const rigSlots=Qi.flashLights.slice(-3).map(({light})=>[light,light.visible]);
@@ -31247,7 +31045,7 @@ function doomRite97(b,p,ui){
  }
  function approachRoom(){
    if(sealed)return;
-   passage.exit();sealed=true;expansion?.dispose();expansion=null;tea?.dispose();tea=null;foot.visible=false;
+   sealed=true;ceiling107=expansion?.ceiling;expansion?.dispose();expansion=null;tea?.dispose();tea=null;foot.visible=false;
    bi.style.filter=before.filter;Gn.toneMappingExposure=before.exposure;
    b.yaw=startYaw+angle;b.flashTimer=0;
    restoreSlots();sign.dispose();ui.seal();b.root.position.y=0;
@@ -31256,7 +31054,7 @@ function doomRite97(b,p,ui){
    d.art.frame('ready',0,0,readyPose());b._syncPhysicsBodies();
    hero.visible=true;Me.fov=zoom;Me.updateProjectionMatrix();
    Me.position.copy(offset(p.mesh.position,0,1.68,4.8));Me.lookAt(spine());
-   p.update(0,li,Me,0);ui.limit();passage.anchor();
+   p.update(0,li,Me,0);ui.limit();
    handoff.pos=Me.position.clone();handoff.look=Me.quaternion.clone();
  }
  function acting(dt,mouth){
@@ -31293,7 +31091,7 @@ function doomRite97(b,p,ui){
    J.head.rotation.z-=.096*clap;
    sign.frame(t);b._syncPhysicsBodies();
    if(!sealed)collapse();
-   if(sealed&&(clock<19.73||clock>=20.85))p.actor.pose(dt,li,{speed:0,grounded:!p.flying,wind:release,pressure:.76*release,pitch:.24});
+   if(sealed&&(clock<19.73||clock>=20.49))p.actor.pose(dt,li,{speed:0,grounded:!p.flying,wind:release,pressure:.76*release,pitch:.24});
  }
  function cut(){
    const a=Me.aspect,w=max(1,1.16/a);
@@ -31366,7 +31164,7 @@ function doomRite97(b,p,ui){
  function dispose(){
    if(done)return;
    done=true;expansion?.dispose();expansion=null;tea?.dispose();tea=null;restoreSlots();sign.dispose();audio.stop();releaseKnot(foot);
-   passage.dispose();fx.visible=before.fx;hero.visible=true;controls.remove();
+   fx.visible=before.fx;hero.visible=true;controls.remove();
    overlay.removeAttribute('style');overlay.classList.remove('arriving');
    vow.hidden=veil.hidden=title.hidden=true;
    bi.style.filter=before.filter;Gn.toneMappingExposure=before.exposure;
@@ -31401,12 +31199,8 @@ function doomRite97(b,p,ui){
      // light differs. Hide it while priming the chamber, just as at seal().
      card.frame(clock);
      if(!prefetched&&clock>7.32){
-       foot.visible=false;expansion??=bloomRoom103(b);
-       if(expansion.warm()){
-         if(!ready106){passage.warm();ready106=true;return}
-         sign.focus.visible=false;
-         try{prefetched=ui.prime103()}finally{sign.focus.visible=true}
-       }
+       foot.visible=false;expansion??=unfold107(b,p);
+       prefetched=expansion.warm(ui.prime103,sign);
      }
      return
    }
@@ -31416,7 +31210,7 @@ function doomRite97(b,p,ui){
      const u=clock-14.41;
      t=3.81+3.91*It.smoothstep(u,0,1.54)+.82*It.smoothstep(u,1.54,2.18);
      acting(dt,0);foot.visible=false;
-     expansion??=bloomRoom103(b);expansion.frame(u);passage.transit(u,dt);
+     expansion??=unfold107(b,p);expansion.frame(u,dt);
      titles();bi.style.filter=before.filter;vn.render();return
    }
    if(clock>=18.41){
@@ -31429,7 +31223,7 @@ function doomRite97(b,p,ui){
    acting(dt,mouth);
    if(sealed)room.frame(clock-18.41,dt,'rite',0);
    if(t<4.62)Qi.update(dt);
-   cut();if(sealed)passage.fall(clock,dt);titles();vn.render();
+   cut();if(sealed&&clock>=19.73&&clock<20.49)ceiling107?.(dt,clock);titles();vn.render();
  }
  ho={stop,toggle:stop,draw,movie:true};
  return {dispose};
