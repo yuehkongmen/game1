@@ -407,7 +407,7 @@ body .modal-backdrop .end-actions:has(.tpe-back:not([hidden]))>button{padding:10
  function load(name,next){
    if(fatal)return;
    var node=document.createElement('script');
-   node.src='./game/'+name+'.js?v=archive104';
+   node.src='./game/'+name+'.js?v=ascent105';
    node.onload=function(){if(!fatal)next()};
    node.onerror=function(){fail('FILE-'+name.toUpperCase(),'無法載入遊戲程式檔',netHint,false)};
    document.body.appendChild(node);

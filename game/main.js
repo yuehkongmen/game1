@@ -17581,7 +17581,71 @@ function mobileBossDetail(composer,boss,camera){
  }
 }
 
-var Lr=null;function yc(t="scout",e=vi){var d;document.getElementById('night-route')?.setAttribute('hidden','');cityLayer?.dispose();cityLayer=null;disposeBattleArt();pc=e;let n=e==="taipei"||!Xo,i=$n==="realistic";mn==null||mn.traverse(u=>{u.isLight&&u.shadow&&u.shadow.dispose()}),Cr&&Cr.dispose(),xi?.isHall&&xi.releaseHall(),Cr=null,Gn.toneMappingExposure=i?n?1.12:.99:n?1.08:1,mn=new Es,mn.userData.realistic=i,mn.environment=Kv.texture,mn.environmentIntensity=.45,Bs=new Mu({gravity:new I(0,-24,0)}),Bs.broadphase=new xu(Bs),Bs.allowSleep=!0,Qi=new zu(mn),mn.userData.firstStage=mn.children.length,xi=e==="taipei"?new qu(mn,Bs,{mobile:um()}):new LanternHall(mn,Bs),xi.stageNodes=mn.children.slice(mn.userData.firstStage),yt=new Du(mn,Bs,xi,Qi,Lr),Z=new Bu(mn,Bs,xi,yt,Qi,()=>{Wt.refillAllAmmo();zs(Je()?"飛行能量回滿 · 法術冷卻重置":"瓦斯回滿 · 招式冷卻重置")},t),yt.attacker=Z,Me.far=xi.roaming75?1500:480,Me.updateProjectionMatrix(),document.querySelector("#contest").hidden=!0,Z.aimAssist=Ue,Wt=new (Z.heroType==="pika"?PikaSkills:Uu)(mn,Bs,xi,yt,Qi,Qv,Jv,u=>Z.setEquippedWeapon(u),u=>{Us=Math.min(1,Math.max(Us,u)),u>=.85&&(xc=Math.max(xc,.048))},xv[Z.heroType]),Wt.onFormHit=u=>{if(!yt.doom)en.onFormHit(u)},Wt.onForm=u=>{Zo=u},xi.stageTail=mn.children.length,Nn=xi.isHall?{density:1,wake(){},setPixelRatio(){},update(){},setDensity(v){this.density=v}}:e==="taipei"?new sc(mn,xi,{mobile:um(),maskFn:(u,f)=>xi.grassMask(u,f),turf:!1,night:!0}):new sc(mn,xi,{mobile:um(),dense:qa()&&!Ue?1.5:1,maskFn:i?(u,f)=>It.smoothstep(Math.hypot(u,f)+.55*Math.sin(u+.73*f),34,36):null}),Nn.setPixelRatio(Gn.getPixelRatio()),Nn.wake(),i&&(Cr=Nv({scene:mn,world:xi,meadow:Nn,night:n,touch:Ue,pmrem:$v}));if(xi.roaming75)cityLayer.follow75(Z,yt,li);xi.stageNodes.push(...mn.children.slice(xi.stageTail));let s=Math.min(Gn.capabilities.maxTextureSize,$n==="ultra"?(Ue?2048:4096):id||Ue?1024:2048);s&&mn.traverse(u=>{u.isDirectionalLight&&u.castShadow&&u.shadow.mapSize.set(s,s)});let r=Z.heroType==="mage";document.body.classList.toggle("hero-mage",r);document.body.classList.toggle("hero-pika",!!Wt.pika);let a=document.getElementById("gas-label");if(a&&(a.textContent=r?"\u98DB\u884C":"\u74E6\u65AF"),Vn&&Vn.setMageMode(r),oA(),sA(0),vn){for(let u of vn.passes)u!==(On==null?void 0:On.scenePass)&&u!==(On==null?void 0:On.ao)&&u!==(On==null?void 0:On.shafts)&&u.dispose();vn.dispose()}On&&On.dispose(),On=null;let l=qa()&&!(i&&Ue),c=new dn(Math.floor(window.innerWidth*ts),Math.floor(window.innerHeight*ts),{type:Tn,samples:l||id||Ue||fm?0:4});vn=new Eu(Gn,c),mobileBossDetail(vn,yt,Me),vn.setPixelRatio(1),vn.setSize(bi.width,bi.height),l?On=Sx(vn,{scene:mn,camera:Me,renderer:Gn,touch:Ue,msaa:!fm,sunDir:(n||xi.isHall)?null:(d=Cr==null?void 0:Cr.sunDir)!=null?d:qo,sunColor:Jl}):vn.addPass(new Su(mn,Me));let h=n?new Er(new nt(window.innerWidth,window.innerHeight),.42,.55,1.12):new Er(new nt(window.innerWidth,window.innerHeight),.32,.6,1.25);i&&(h.threshold=n?.85:1.5,h.strength=n?.29:.18,On!=null&&On.shafts&&(On.shafts.strength=.14)),shrinkBloom100(h),vn.addPass(h),$o=new Cs(iA),$o.uniforms.uNatural.value=i||xi.isCity,$o.uniforms.uDay.value=n?0:1,vn.addPass($o),vn.addPass(new Tu),battleWeave=createWeave(yt,Z,xi,mn),skillCross=createSkillCross(yt,Z,Wt,Qi),warmMaterials(),mc=0,od=0,gc=0,Ya=0,xc=0,Us=0,mm=Z.hp,gm=1,$u.textContent="PHASE 1",$u.classList.remove("phase2"),Zv.classList.remove("rage"),Va.classList.add("hidden"),Zu=!1}var rd=ox(Kn);
+var Lr=null;function yc(t="scout",e=vi){var d;document.getElementById('night-route')?.setAttribute('hidden','');cityLayer?.dispose();cityLayer=null;disposeBattleArt();pc=e;let n=e==="taipei"||!Xo,i=$n==="realistic";mn==null||mn.traverse(u=>{u.isLight&&u.shadow&&u.shadow.dispose()}),Cr&&Cr.dispose(),xi?.isHall&&xi.releaseHall(),Cr=null,Gn.toneMappingExposure=i?n?1.12:.99:n?1.08:1,mn=new Es,mn.userData.realistic=i,mn.environment=Kv.texture,mn.environmentIntensity=.45,Bs=new Mu({gravity:new I(0,-24,0)}),Bs.broadphase=new xu(Bs),Bs.allowSleep=!0,Qi=new zu(mn),mn.userData.firstStage=mn.children.length,xi=e==="taipei"?new qu(mn,Bs,{mobile:um()}):new LanternHall(mn,Bs),xi.stageNodes=mn.children.slice(mn.userData.firstStage),yt=new Du(mn,Bs,xi,Qi,Lr),Z=new Bu(mn,Bs,xi,yt,Qi,()=>{Wt.refillAllAmmo();zs(Je()?"飛行能量回滿 · 法術冷卻重置":"瓦斯回滿 · 招式冷卻重置")},t),yt.attacker=Z,Me.far=xi.roaming75?1500:480,Me.updateProjectionMatrix(),document.querySelector("#contest").hidden=!0,Z.aimAssist=Ue,Wt=new (Z.heroType==="pika"?PikaSkills:Uu)(mn,Bs,xi,yt,Qi,Qv,Jv,u=>Z.setEquippedWeapon(u),u=>{Us=Math.min(1,Math.max(Us,u)),u>=.85&&(xc=Math.max(xc,.048))},xv[Z.heroType]),Wt.onFormHit=u=>{if(!yt.doom)en.onFormHit(u)},Wt.onForm=u=>{Zo=u},xi.stageTail=mn.children.length,Nn=xi.isHall?{density:1,wake(){},setPixelRatio(){},update(){},setDensity(v){this.density=v}}:e==="taipei"?new sc(mn,xi,{mobile:um(),maskFn:(u,f)=>xi.grassMask(u,f),turf:!1,night:!0}):new sc(mn,xi,{mobile:um(),dense:qa()&&!Ue?1.5:1,maskFn:i?(u,f)=>It.smoothstep(Math.hypot(u,f)+.55*Math.sin(u+.73*f),34,36):null}),Nn.setPixelRatio(Gn.getPixelRatio()),Nn.wake(),i&&(Cr=Nv({scene:mn,world:xi,meadow:Nn,night:n,touch:Ue,pmrem:$v}));if(xi.roaming75)cityLayer.follow75(Z,yt,li);xi.stageNodes.push(...mn.children.slice(xi.stageTail));let s=Math.min(Gn.capabilities.maxTextureSize,$n==="ultra"?(Ue?2048:4096):id||Ue?1024:2048);s&&mn.traverse(u=>{u.isDirectionalLight&&u.castShadow&&u.shadow.mapSize.set(s,s)});let r=Z.heroType==="mage";document.body.classList.toggle("hero-mage",r);document.body.classList.toggle("hero-pika",!!Wt.pika);let a=document.getElementById("gas-label");if(a&&(a.textContent=r?"\u98DB\u884C":"\u74E6\u65AF"),Vn&&Vn.setMageMode(r),oA(),sA(0),vn){for(let u of vn.passes)u!==(On==null?void 0:On.scenePass)&&u!==(On==null?void 0:On.ao)&&u!==(On==null?void 0:On.shafts)&&u.dispose();vn.dispose()}On&&On.dispose(),On=null;let l=qa()&&!(i&&Ue),c=new dn(Math.floor(window.innerWidth*ts),Math.floor(window.innerHeight*ts),{type:Tn,samples:l||id||Ue||fm?0:4});vn=new Eu(Gn,c),mobileBossDetail(vn,yt,Me),vn.setPixelRatio(1),vn.setSize(bi.width,bi.height),l?On=Sx(vn,{scene:mn,camera:Me,renderer:Gn,touch:Ue,msaa:!fm,sunDir:(n||xi.isHall)?null:(d=Cr==null?void 0:Cr.sunDir)!=null?d:qo,sunColor:Jl}):vn.addPass(new Su(mn,Me));let h=n?new Er(new nt(window.innerWidth,window.innerHeight),.42,.55,1.12):new Er(new nt(window.innerWidth,window.innerHeight),.32,.6,1.25);i&&(h.threshold=n?.85:1.5,h.strength=n?.29:.18,On!=null&&On.shafts&&(On.shafts.strength=.14)),shrinkBloom100(h),vn.addPass(h),$o=new Cs(iA),$o.uniforms.uNatural.value=i||xi.isCity,$o.uniforms.uDay.value=n?0:1,vn.addPass($o),vn.addPass(new Tu),battleWeave=createWeave(yt,Z,xi,mn),skillCross=createSkillCross(yt,Z,Wt,Qi),warmMaterials(),mc=0,od=0,gc=0,Ya=0,xc=0,Us=0,mm=Z.hp,gm=1,$u.textContent="PHASE 1",$u.classList.remove("phase2"),Zv.classList.remove("rage"),Va.classList.add("hidden"),Zu=!1}// Register before the combat and archive controls. Otherwise an Escape that
+// finishes a film can also dismiss the archive that opens during that keydown.
+window.addEventListener('keydown',event=>{
+ if(!yt?.doom?.replay105||!['Escape','Space','Enter','NumpadEnter'].includes(event.code))return;
+ event.preventDefault();event.stopImmediatePropagation();
+ if(event.repeat)return;
+ if(ne==='arrival')ho?.stop();
+ else if(ne==='lastHit')document.getElementById('doom-final-skip')?.click()
+},true);
+// Both entry points call from the settings menu. Its scroll position,
+// return target, and the user's selected opponent and hero stay untouched.
+window.playDoom105=function playDoom105(mode,onReturn){
+ const skips={entry:'doom-skip',rite:'rite-skip',fall:'doom-final-skip'};
+ if(!Object.hasOwn(skips,mode)||!window.doomUnlocked104()||!Lr||ne!=='title')return false;
+ const back=Kn.querySelector('[data-replay105="'+mode+'"]');
+ const camera={pos:Me.position.clone(),look:Me.quaternion.clone(),near:Me.near,far:Me.far,fov:Me.fov};
+ const clip=Gn.localClippingEnabled,exposure=Gn.toneMappingExposure;
+ const name=Y5.querySelector('.boss-name'),original=name.textContent;
+ const saved=[Xa,Yu,Oa].map(el=>[el,el.classList.contains('hidden')]);
+ let done=false;
+ function close(){
+   if(done)return;
+   done=true;
+   fc.end();ut.setGasJet(false);
+   // The sealed domain replaces physics and lights. Rebuild a clean menu
+   // arena exactly as on a normal return, instead of reviving stale bodies.
+   yc('scout',vi);
+   Gn.localClippingEnabled=clip;Gn.toneMappingExposure=exposure;
+   Me.position.copy(camera.pos);Me.quaternion.copy(camera.look);
+   Me.near=camera.near;Me.far=camera.far;Me.fov=camera.fov;Me.updateProjectionMatrix();
+   name.textContent=original;
+   for(const [el,hidden] of saved)el.classList.toggle('hidden',hidden);
+   wi('title');Kn.classList.remove('hidden');ja.getDelta();
+   if(typeof onReturn==='function')onReturn();
+   else back?.focus({preventScroll:true})
+ }
+ ut.init();
+ ++prepRequest;buildIfNeeded(battleHero());freshScene=false;
+ Gn.localClippingEnabled=true;Kn.classList.add('hidden');
+ yi.classList.add('hidden');
+ fc.start(ut,true);
+ installDoom(yt,Z);
+ const d=yt.doom;d.replay105=close;
+ if(mode==='entry'){
+   // The unstruck movie includes both lines spoken before the interruption.
+   doomEntry(true)
+ }else{
+   ym();d.frame(0);
+   if(mode==='rite'){
+     primeInk101();
+     yt.hp=Math.floor(yt.maxHp*.5);d.begin('rite');d.startRite()
+   }else{
+     yt.phase=2;d.domain.seal();d.domain.frame(0);d.frame(0);
+     Me.position.copy(yt.root.position).add(new A(Math.sin(yt.yaw)*10.4,3.15,Math.cos(yt.yaw)*10.4));
+     Me.lookAt(yt.root.position.clone().add(new A(0,2.66,0)));
+     yt.hp=0;yt.isDead=true;d.begin('dead');
+     holdLastHit(true);drawLastHit(0)
+   }
+ }
+ document.getElementById(skips[mode])?.focus({preventScroll:true});
+ ja.getDelta();
+ return true
+};
+
+var rd=ox(Kn);
 // The selection belongs to the menu. Snapshot it once, after scene warmup, on entering the gate.
 const trialChoice=(()=>{
  const root=document.getElementById("difficulty-select"), hp=document.getElementById("trial-life"), tip=document.getElementById("trial-tip");
@@ -25686,7 +25750,7 @@ function doomThird103(screen,skip){
 function doomVacuum98(shot,offset){
  const boss=yt,d=boss.doom,art=d.art,J=art.joints;
  const {PI,sin,cos,abs,exp,max,min}=Math,vec=(x=0,y=0,z=0)=>new A(x,y,z);
- const origin=boss.root.position.clone().setY(0),near=Me.near,calm=calmFlight.matches;
+ const origin=boss.root.position.clone().setY(0),near=Me.near,calm=calmFlight.matches&&!d.replay105;
  const fx=Le(boss.scene),prop=freeStar(),knot=prop.group,rand=Ds(9809);
  const clock={value:0},start=[...Object.values(J),...art.swords.map(s=>s.grip)]
    .map(o=>[o,o.quaternion.clone(),o.position.clone()]);
@@ -25925,7 +25989,8 @@ function doomVacuum98(shot,offset){
    if(d.domain.active)d.domain.limit();
    Me.lookAt(finalPoint);Me.updateProjectionMatrix();
    Us=0;$o.uniforms.uImpact.value=0;Xa.classList.remove('hidden');Yu.classList.remove('hidden');
-   endingShot=null;fc.silence(.42);ut.playVictory();cy(true);vn.render();
+   endingShot=null;if(d.replay105){d.replay105();return}
+   fc.silence(.42);ut.playVictory();cy(true);vn.render();
  }
  let third=null,cutSound=false;
  function draw(time,dt){
@@ -27252,7 +27317,7 @@ function doomDomain(b,p,hit,bind){
  const room=doomCleanroom(b),jet=doomJet(b),retiredStage=[];
  const {span,height,width,live}=jet,edge=span/2,rail=width/2;
  const cameraEdge=edge-.72;
- const state={start,height,elapsed:0,active:false,delay:1.65,run:null,round:0,blasts:0,catches:0,limit,frame,dispose};
+ const state={start,seal,height,elapsed:0,active:false,delay:1.65,run:null,round:0,blasts:0,catches:0,limit,frame,dispose};
  function dispose(){
    state.film?.dispose();overlay.remove();room.dispose();jet.dispose();releaseKnot(lamps);
    for(const node of retiredStage)if(!node.parent)scene.add(node);
@@ -27285,7 +27350,7 @@ function doomDomain(b,p,hit,bind){
    // Retain the original angles on faces and armour as the rig moves up.
    key.position.set(-7,11,6).multiplyScalar(height/14);
    rim.position.set(7,7,-12).multiplyScalar(height/14);
-   lamps.add(fill,key,rim);while(!prime103()){}
+   lamps.add(fill,key,rim);if(!d.replay105)while(!prime103()){}
    const block=(x,y,z,w,h,l,side)=>{
      const body=new ee({mass:0,material:world.groundMat,shape:new $i(new I(w/2,h/2,l/2))});
      body.position.set(x,y,z);body.updateAABB();arena.addBody(body);
@@ -27525,13 +27590,59 @@ function installDoom(b,p){
  function advance(dist,strafe=0){
    move(sin(b.yaw)*dist+cos(b.yaw)*strafe,cos(b.yaw)*dist-sin(b.yaw)*strafe);
  }
- const lengths={rift:2.44,storm:12,ward:1.14,retort:1.61,pursuit:1.12,arc:2.04,ready:1.02,step:.52,slip:1.44,crack:1.22,sweep:2.94,thrust:2.18,cross:3.45,break:2.42,recoil:.88,rite:21.61,grand:3.86,inferno:4.10,phalanx:2.41,moons:7.25,dead:2.05};
+ // Match the knight's forward pressure between strings. Sweep the same
+ // upright hull as an attack. A blocked shoulder picks a wall tangent once,
+ // instead of running in place while the target is behind a pillar.
+ let shoulder=0;
+ function pressGround(t,dt,pose,pm,enter){
+   const r=gap(),far=ease(r,5.4,10),turn=atan2(pm.x-pos.x,pm.z-pos.z);
+   const lead=It.clamp(d.drift*.18,-1.7,1.7),aim=turn+atan2(lead,max(4,r));
+   const yaw=aim-b.yaw,cap=dt*(enter?5.8:8.4);
+   b.yaw+=It.clamp(atan2(sin(yaw),cos(yaw))*(1-Math.exp(-dt*14)),-cap,cap);
+   const start=pos.clone().setY(2.53),edge=wallTrace(b.gameWorld,start,pm.clone().setY(2.53),1.03,2.11);
+   const blocked=edge&&r*(1-edge.t)>1.2;
+   const push=ease(t,enter?.10:0,enter?.36:.095);
+   const pace=mix(b.hardTrial?9:7,b.hardTrial?19:16,far)*push;
+   if(blocked){
+     const tangent=cos(turn)*edge.nx-sin(turn)*edge.nz;
+     if(!shoulder)shoulder=abs(tangent)>.15?Math.sign(tangent):d.sign;
+     const span=12*dt*push;
+     move(span*(-edge.nz*shoulder+.06*edge.nx),span*(edge.nx*shoulder+.06*edge.nz));
+     if(hypot(pos.x-start.x,pos.z-start.z)<span*.19)shoulder*=-1;
+   }else{
+     shoulder=0;
+     // Keep the rift opener if the player is already retreating during
+     // the first approach. Otherwise advance all the way to sword range.
+     const riftReady=enter&&rift.after<=d.age&&(d.retreat>1.1||r>18);
+     const stop=riftReady?14.2:3.22;
+     const stride=min(max(0,r-stop),pace*dt)*sat(facing()*1.45);
+     const flank=It.clamp(lead,-1,1)*far+d.sign*(1-far)*sin(PI*sat(t/d.until));
+     advance(stride-max(0,min(2.2-r,dt*3.2)),dt*push*flank*2.8);
+   }
+   // A short pivot after a successful backstep is preferable to attacking
+   // empty space. This never alters an active attack or its recovery.
+   if(t>=d.until&&(blocked||facing()<.52)&&t<(blocked?1.12:.52)){
+     d.until=t+.05;b.stateTimer=.05;
+   }
+   const drive=sat(hypot(pos.x-start.x,pos.z-start.z)/max(dt*12,.001));
+   pose.glow=b.phase===2?.16:.28;pose.lean=.05+.24*drive;
+   pose.twist=-.18*d.sign*drive;pose.crouch=.11*drive;
+ }
+ const lengths={sky:7,rift:2.44,storm:12,ward:1.14,retort:1.61,pursuit:1.12,arc:2.04,ready:1.02,step:.52,slip:1.44,crack:1.22,sweep:2.94,thrust:2.18,cross:3.45,break:2.42,recoil:.88,rite:21.61,grand:3.86,inferno:4.10,phalanx:2.41,moons:7.25,dead:2.05};
  // Beat centre, sword, entry angle in radians, exit angle, step and damage.
  const combos={
    sweep:[[.74,0,-1.91,1.29,3.5,15],[1.23,1,1.69,-1.54,1.9,16],[2.12,0,-2.41,2.04,3.3,24]],
    thrust:[[.78,1,.19,-.05,7.4,19],[1.46,0,-1.82,1.46,2.2,17]],
    cross:[[.69,0,-1.98,1.69,3.6,14],[1.08,1,1.9,-1.36,1.5,14],[1.55,0,-1.68,1.84,1.7,16],[2.66,2,1.69,-1.6,3.2,26]]
  };
+ function closingPace(){
+   const v=p.body.velocity;
+   return .5*(d.retreat+v.x*sin(b.yaw)+v.z*cos(b.yaw));
+ }
+ function strideBudget(length,lunge,height){
+   const lead=lunge&&height<=5.3?It.clamp(closingPace()*.44,0,6.3):0;
+   return min(length,max(0,gap()-(lunge?2.55:2.65)))+lead;
+ }
  function resetDarts(){
    for(const g of art.darts)g.visible=false;
    d.bolts.length=0;
@@ -27558,11 +27669,15 @@ function installDoom(b,p){
      d.answer=old==='break'||old==='recoil'||old==='crack';
      d.until=old==='phalanx'?.32:old==='break'||old==='slip'?.6:gap()>10?.42:.54;
      if(d.answer&&gap()<8)d.until=.71;
+     if(p.getPosition().y<=5.3){
+       shoulder=0;
+       d.until=old==='slip'?.36:gap()>10?.24:b.phase===2?.14:.19;
+     }
      d.sway=abs(d.drift)>3?-Math.sign(d.drift):-d.sway;
    }
    if(combos[kind]||['grand','phalanx','inferno','moons'].includes(kind)){
      d.beats[kind]=d.age;
-     d.setback=kind==='thrust'&&gap()<6.8;
+     d.setback=kind==='thrust'&&gap()<6.8&&(p.getPosition().y>5.3||d.retreat<1.65);
      d.last.unshift(kind);d.last.length=min(4,d.last.length);
      d.cool[kind]=d.age+({inferno:10,grand:8.5,phalanx:5.2,moons:31,thrust:3.32,sweep:3.8,cross:4.6}[kind]);
      d.order++;d.feedback=0;
@@ -27577,7 +27692,7 @@ function installDoom(b,p){
      const c=art.chest.getWorldPosition(new A());
      b.vfx.spawnHitBurst(c,0x75ffac,32);b.vfx.spawnShockwave(c,0x5dffc9,4.3);
    }
-   startResponse(kind,old);
+   startResponse(kind,old);changeSky105(kind,old);
    d.origin=d.pose;d.kind=kind;d.t=0;d.seen.clear();
    b.attackType=kind;
    b.state=kind==='dead'?'dying':kind==='break'?'stagger':kind==='step'||kind==='ready'?'chase':'attack';
@@ -27603,6 +27718,7 @@ function installDoom(b,p){
  function next(){
    const r=gap(),e=b.phase===2,high=p.getPosition().y>5.3;
    if(e&&b.hp<=b.maxHp*.31&&!d.usedMoon)return begin('moons');
+   if(wantsSky105())return begin('sky');
    if(d.kind==='rite')return begin(r<=12?'inferno':r<20&&!high?'grand':'phalanx');
    const circle=min(1,abs(d.drift)/7),flee=sat(d.retreat/7),press=sat(d.pressure);
    const choices=[];
@@ -27614,12 +27730,19 @@ function installDoom(b,p){
    if(!high&&r>=(e?11.95:13.8)&&d.kind!=='pursuit'&&d.age>=rift.after&&
       !d.bolts.some(x=>!x.dead&&x.returning)&&openRift())return;
    if(shouldGuard())return begin('ward');
-   if(high||r>12.35){
-     // Do not wait at the far end of the room cycling volleys. A chase
-     // always ends in an attack, even if the player kept sprinting.
-     if(d.kind!=='pursuit'&&(r>29||!high&&r>13.52&&
-       (d.last[0]==='arc'||d.last[0]==='phalanx'||d.answer)))return begin('pursuit');
-     if(e&&!high&&r<29&&d.last[0]!=='grand'&&!(d.cool.grand>d.age))return begin('grand');
+   // A fleeing target gets a closing move first, not a cycle of stationary
+   // volleys. A completed chase must turn into a readable attack.
+   if(!high){
+     if(d.kind==='pursuit'){
+       if(r>=6&&r<=11.65)return begin('thrust');
+       if(r>11.65)return begin(e&&r<26&&!(d.cool.grand>d.age)?'grand':'arc');
+     }else if(r>11.65){
+       if(e&&r<24&&!(d.cool.grand>d.age)&&d.last[0]!=='grand')return begin('grand');
+       if(r<=21&&d.last[0]!=='arc'&&(circle>.64||d.last[0]==='thrust'))return begin('arc');
+       return begin('pursuit');
+     }
+   }else{
+     if(d.kind!=='pursuit'&&r>29)return begin('pursuit');
      if(d.last[0]!=='arc'&&(d.kind==='pursuit'||flee>.46||circle>.53||d.last[0]==='phalanx'))return begin('arc');
      return begin('phalanx');
    }
@@ -27628,7 +27751,7 @@ function installDoom(b,p){
      prefer('sweep',5.5+2.6*circle+1.3*press);
      prefer('cross',6.3+1.5*(1-circle)-.7*press);
    }
-   prefer('phalanx',(r>13?7:r>8?4:2.5)+3.65*press+flee+(d.answer&&d.reversals%2===0?3:0));
+   prefer('phalanx',(r>8?4:2.5)+3.65*press+flee+(d.answer&&d.reversals%2===0?3:0));
    if(e){
      if(r<12.6)prefer('inferno',5.4+press*4+circle);
      prefer('grand',(r>7?8.4:4.9)+circle+flee);
@@ -28282,6 +28405,177 @@ function installDoom(b,p){
  }
 
 
+  // Both the blade and its swept hit test use this flight path. No vertical
+ // teleport, no aiming from input, and no homing once the line turns gold.
+ const sky=d.sky105={casts:0,passes:0,hits:0,after:0,fall:0,peak:0,
+   at:new A(),aim:new A(),from:new A(),to:new A(),old:new A(),now:new A(),delta:new A(),
+   sight:{origin:new A(),dir:new A(),span:1}};
+ const trails105=Le(art.fx);
+ const wakes105=[-1,1].map(side=>{
+   const line=new re(),verts=new Yt(new Float32Array(14*6),3),indices=[],colors=[];
+   for(let i=0;i<14;i++){
+     const u=(1-i/14)**2,k=2*i;
+     colors.push(.12*u,.9*u,u,.28*u,u,.77*u);
+     if(i)indices.push(k-2,k-1,k,k,k-1,k+1);
+   }
+   line.setAttribute('position',verts);line.setAttribute('color',new Yt(colors,3));line.setIndex(indices);
+   const mesh=new H(line,new Tt({side:Nt,vertexColors:true,blending:ue,transparent:true,depthWrite:false,toneMapped:false}));
+   mesh.frustumCulled=false;trails105.add(mesh);
+   return {side,verts,mesh}
+ });
+ trails105.visible=false;
+ function wake105(alpha){
+   trails105.visible=alpha>.004;
+   if(!trails105.visible)return;
+   const dx=cos(b.yaw),dz=-sin(b.yaw);
+   for(const {side,verts,mesh}of wakes105){
+     const a=verts.array;
+     a.copyWithin(6,0,a.length-6);
+     for(let j=0;j<2;j++){
+       const w=side*(1.12+.14*sin(d.age*12)+j*.43);
+       verts.setXYZ(j,pos.x+dx*w+dz*.31,pos.y+3.32+j*.23,pos.z+dz*w-dx*.31)
+     }
+     if(!sky.primed)for(let i=1;i<14;i++)a.copyWithin(6*i,0,6);
+     mesh.material.opacity=min(1,alpha*1.46);verts.needsUpdate=true
+   }
+   sky.primed=true
+ }
+ function wantsSky105(){
+   return d.age>=sky.after && (p.flying&&p.body.position.y>3.8||p.body.position.y>5.3)
+ }
+ function changeSky105(kind,old){
+   if(old==='sky'){
+     sky.after=d.age+1.15;trails105.visible=false;
+     steel.reset();sky.fall=pos.y;
+   }
+   if(kind!=='sky')return;
+   sky.casts++;sky.pass=0;sky.lock=-1;sky.landing=-1;sky.start=.21;
+   sky.braced=false;sky.primed=false;sky.peak=0;sky.fall=0;sky.skirt=0;
+   d.feedback=0;d.order++;d.until=7;duel.heat=0;
+   ut.cue58('gather',.65,0,1.29)
+ }
+ function airFrame105(t,prev,pose,pm){
+   const dt=t-prev,e=b.phase===2,limit=d.domain.active?d.domain.height-5.8:68;
+   const dest=It.clamp(pm.y-3.12,.42,limit);
+   const side=sky.pass===0?1:-1,once=n=>prev<n&&t>=n;
+   const charge=sky.pass?.43:.49,w=sky.pass?.28:.33;
+   let spin=0,swipe=0,cut=0,lean=.47,wake=.48,draw=0;
+   if(once(.21)){
+     ut.cue58('dash',.77,0,.78);
+     b.vfx.spawnShockwave(pos.clone().setY(.21),0x58edff,5.4);
+     b.vfx.spawnHitBurst(pos.clone().setY(.37),0x83fbff,23)
+   }
+   if(sky.landing<0&&sky.lock<0){
+     const r=gap(),age=t-sky.start,run=ease(age,-.02,.26);
+     point(1-Math.exp(-dt*11),dt*7.8);
+     const step=max(0,t-max(prev,sky.start))*run;
+     const dy=dest-pos.y,overshoot=min(2.15,max(.45,(pm.y-3)*.23));
+     const y=It.clamp(dest+overshoot*sin(PI*sat(age/1.06)),0,limit);
+     pos.y+=It.clamp(y-pos.y,-step*28,step*32);
+     const sprint=It.clamp((r-7.65)*5,-8,e?34:30);
+     // Keep clear ground below the landing path. If a pillar blocks the
+     // approach, slip round the same shoulder until the lane opens.
+     const edge=wallTrace(b.gameWorld,sky.old.copy(pos).setY(2.53),sky.now.copy(pm).setY(2.53),1.03,2.11);
+     if(edge&&r*(1-edge.t)>1.2){
+       if(!sky.skirt){
+         const dir=cos(b.yaw)*edge.nx-sin(b.yaw)*edge.nz;
+         sky.skirt=abs(dir)>.12?Math.sign(dir):side
+       }
+       move(step*(-edge.nz*sky.skirt*17+edge.nx),step*(edge.nx*sky.skirt*17+edge.nz))
+     }else{
+       sky.skirt=0;advance(step*sprint*sat(facing()*1.3),step*side*(3.5+1.8*min(1,r/22)))
+     }
+     lean=.03+run*(.33+sat(sprint/27)*.37);
+     if(!sky.pass)pose.crouch=.65*(1-ease(t,.145,.36));
+     if(sky.pass)spin=side*PI*2*ease(age,0,.49);
+     warn(sky.pass?'凌空追斬　迴身':'凌空追斬　升空',0,false);
+     if(age>.21&&pm.y<3.1&&!p.flying){
+       land105(t);
+     }else if((age>(sky.pass?.49:.29)&&abs(dy)<2.45&&gap()<12.7&&facing()>.83)||age>(sky.pass?1.48:3.08)){
+       sky.lock=t;sky.from.copy(pos);sky.braced=false;
+       ut.cue58('edge',.74,side*.21,1.16);
+     }
+   }
+   if(sky.lock>=0&&sky.landing<0){
+     const r=t-sky.lock,u=ease(r,charge,charge+w);
+     const freeze=charge-.18, eta=charge+w*.74-r;
+     if(!sky.braced){
+       point(1-Math.exp(-dt*13),dt*8);
+       sky.aim.copy(pm);
+       const v=p.body.velocity;
+       sky.aim.x+=It.clamp(v.x*.17,-2.2,2.2);
+       sky.aim.y+=It.clamp(v.y*.15,-1.8,1.8);
+       sky.aim.z+=It.clamp(v.z*.17,-2.2,2.2);
+       if(r>=freeze){
+         sky.braced=true;
+         const f=sky.delta.subVectors(sky.aim,sky.from);f.y-=3.12;
+         const n=f.length();b.yaw=n>.4?atan2(f.x,f.z):b.yaw;
+         sky.to.copy(sky.from).addScaledVector(f,min(n+2.75,18)/max(.12,n));
+         sky.to.y=It.clamp(sky.to.y,0,limit);
+         ut.cue58('snap',.61,0,1.46);
+       }
+     }
+     if(r<charge){
+       const a=sky.sight;a.origin.copy(sky.from);a.origin.y+=3.12;
+       a.dir.subVectors(sky.aim,a.origin);a.span=a.dir.length();
+       if(a.span>.15){a.dir.multiplyScalar(1/a.span);pose.sight=a;pose.locked=sky.braced}
+       pose.flare=ease(r,.06,freeze);pose.flareSide=sky.pass;
+     }
+     draw=ease(r,0,.23)*(1-ease(r,charge+.33,charge+.58));
+     swipe=ease(r,charge+.035,charge+w+.05);
+     cut=ease(r,charge-.035,charge+.062)*(1-ease(r,charge+w+.035,charge+w+.2));
+     lean=.27-.38*draw+.88*cut;
+     wake=.22+.74*cut;
+     if(r<charge+w+.06)warn(sky.pass?'凌空追斬　返刃':'凌空追斬　側閃或急降',max(0,eta));
+     if(once(sky.lock+charge)){sky.passes++;d.swings++;ut.cue58('slash',1,side*.24,sky.pass?1.35:.87)}
+     if(r>=charge&&prev<=sky.lock+charge+w+.055){
+       sky.old.copy(pos);sky.now.lerpVectors(sky.from,sky.to,u);
+       const before=ease(prev-sky.lock,charge,charge+w);
+       move((sky.to.x-sky.from.x)*(u-before),(sky.to.z-sky.from.z)*(u-before));
+       pos.y=sky.now.y;
+       const ray=sky.delta.subVectors(pos,sky.old);
+       sky.at.copy(pm);sky.at.y-=3.12;sky.at.sub(sky.old);
+       const along=sat(sky.at.dot(ray)/max(.0001,ray.lengthSq()));
+       sky.at.addScaledVector(ray,-along);
+       if(abs(sky.at.y)<1.88&&hypot(sky.at.x,sky.at.z)<2.42&&r>=charge+.045){
+         const outcome=strike('sky'+sky.pass,e?24:20,true,sky.from);
+         if(outcome==='hit')sky.hits++;
+         if(d.kind!=='sky')return
+       }
+     }
+     if(r>=charge+w+.19){
+       if(e&&!sky.pass&&pm.y>4.25){
+         sky.pass=1;sky.lock=-1;sky.start=t;sky.braced=false
+       }else land105(t)
+     }
+   }
+   if(sky.landing>=0){
+     const r=t-sky.landing,h=sky.duration,u=ease(r,0,h);
+     pos.y=sky.height*(1-u);
+     lean=.3*(1-u);wake=.4*(1-u);
+     pose.crouch=.52*ease(r,h-.12,h)*(1-ease(r,h,h+.39));
+     if(r<h)advance(dt*min(8,max(0,gap()-4))*sat(facing()));
+     if(once(sky.landing+h)){
+       ut.cue58('stomp',.6,0,.84);b.vfx.spawnShockwave(pos.clone().setY(.1),0x64dcf6,4.7)
+     }
+     if(r>=h)b.open=max(0,d.until-t)
+   }
+   sky.peak=max(sky.peak,pos.y);wake105(wake*ease(pos.y,0,1.4));
+   pose.rush=wake;pose.spin=spin;pose.glow=.36+.5*draw;pose.lean=lean;
+   pose.twist=side*(.18+.67*draw*(1-2*swipe));pose.plant=.58*side;
+   for(let j=0;j<2;j++){
+     const active=j===sky.pass,s=j?1:-1;
+     pose.arms[j]=active?[.21+draw*(1.49-.67*swipe),.91-.71*swipe,.37,
+       s*(1.75+draw*.2-3.32*swipe),-.68+draw*1.7-1.18*swipe,cut,1+.49*cut]:
+       [-.35,.84+.26*draw,.36,s*2.46,-.51,.45*wake,1]
+   }
+ }
+ function land105(t){
+   sky.landing=t;sky.height=pos.y;sky.duration=It.clamp(.18+pos.y/37,.3,1.65);
+   d.until=t+sky.duration+.49
+ }
+
+
  function frame(dt){
    const kind=d.kind,prev=d.t,oldX=pos.x,oldZ=pos.z;
    observe(dt);d.canCut=false;
@@ -28295,7 +28589,13 @@ function installDoom(b,p){
    b.open=max(0,b.open-dt);b.counter=max(0,b.counter-dt);
    b.slowTimer=max(0,b.slowTimer-dt);b.flashTimer=max(0,b.flashTimer-dt);
    b.frameDt=dt;warn('',0,false);
-   if(kind==='rift'){
+   if(sky.fall>0&&(kind==='recoil'||kind==='break'||kind==='crack')){
+     pos.y=sky.fall*(1-ease(t,0,min(.78,.21+sky.fall/36)));
+     if(pos.y<.001){sky.fall=pos.y=0;b.vfx.spawnShockwave(pos.clone().setY(.13),0x92eaea,5)}
+   }
+   if(kind==='sky'){
+     airFrame105(t,prev,pose,pm);
+   }else if(kind==='rift'){
      cleave(t,prev,pose,pm);
    }else if(kind==='storm'){
      stormPose(t,dt,pose,pm);
@@ -28303,17 +28603,20 @@ function installDoom(b,p){
      returnFrame(kind,t,prev,pose,pm,speed);
      if(kind!==d.kind)return;
    }else if(kind==='ready'||kind==='step'){
+     if(t>.13&&wantsSky105()){begin('sky');return}
      if(shouldGuard()&&t>.06){begin('ward');return}
      const enter=kind==='ready',r=gap(),far=r>10;
-     point(1-Math.exp(-dt*9),dt*(enter?4.6:7));
-     // Build up to a lunge. Stop outside contact range if the hero rushes in.
-     const f=sat((r-(enter?9.6:6.7))/4),back=sat((5.1-r)/2);
-     const stride=sin(PI*t/end);
-     const disengage=!enter&&d.answer&&!far;
-     advance(dt*(f*(enter?8.4:14)-back*5.2-(disengage?4.7*stride:0)),
-       dt*d.sign*stride*(enter?2.6:far?5.1:disengage?10.2:8.3));
-     pose.glow=e?.16:.28;pose.lean=.045+.107*f;
-     pose.twist=-.19*d.sign*stride;
+     if(height<=5.3)pressGround(t,dt,pose,pm,enter);
+     else{
+       point(1-Math.exp(-dt*9),dt*(enter?4.6:7));
+       const f=sat((r-(enter?9.6:6.7))/4),back=sat((5.1-r)/2);
+       const stride=sin(PI*t/end);
+       const disengage=!enter&&d.answer&&!far;
+       advance(dt*(f*(enter?8.4:14)-back*5.2-(disengage?4.7*stride:0)),
+         dt*d.sign*stride*(enter?2.6:far?5.1:disengage?10.2:8.3));
+       pose.glow=e?.16:.28;pose.lean=.045+.107*f;
+       pose.twist=-.19*d.sign*stride;
+     }
      arms[0]=[.19,.39,.85,-1.04,-.18];arms[1]=[-.23,.39,.27,1.86,-.41];
    }else if(kind==='slip'||kind==='crack'){
      const slip=kind==='slip',down=env(-.18,.21,end-.46,end);
@@ -28339,11 +28642,19 @@ function installDoom(b,p){
          if(front<0)signal('繞背成功　追擊命結',1.25);
          return;
        }
+       // Chase the retreat between strokes, stopping before the next gold
+       // footprint locks. Succeeding on the roll through him still wins a slip.
+       if(height<=5.3&&steering&&eta>(lunge?.43:.26)&&front>.5*r){
+         const pace=lunge?(d.setback?0:It.clamp(closingPace()*1.27,0,b.hardTrial?22:20)):11;
+         const plant=min(dt*pace,max(0,r-(lunge?6.2:4.6)));
+         if(plant>0){advance(plant);pose.rush=sat(plant/max(.001,dt*11))*.6}
+       }
        const title=lunge?'滑步突刺':thrust?'回身斬':low?'低掃　跳過劍鋒':heavy?'雙劍重斬':kind==='cross'?'交錯斬':'迴身斬';
        warn(title+(lunge||low||heavy?'':'　'+(idx+1)+' / '+steps.length),eta);
        if(lunge){
          if(d.setback&&t<.33)advance(-dt*9*sin(PI*t/.33),dt*d.sign*3.7);
-         const reach=(d.strides[0]??min(stride,max(0,r-2.55)))+5.55;
+         // Freeze a short lead once, at the same instant as the lane.
+         const reach=(d.strides[0]??strideBudget(stride,true,height))+5.55;
          pose.lane=[1.57,max(1,reach-(d.travel||0)),.15+.75*ease(t,.12,.45)];
        }else if(eta<.48){
          pose.band=[min(entry,exit),max(entry,exit),low?5.98:5.55,ease(.48-eta,0,.32),
@@ -28361,14 +28672,18 @@ function installDoom(b,p){
        const weight=env(beat-(heavy?.95:low?.64:i?.36:.64),beat-.145,beat+.12,beat+(i===last?.61:.43));
        if(weight<=.0001)continue;
        if(t>=a&&d.strides[i]===undefined){
-         d.strides[i]=min(stride,max(0,gap()-(lunge?2.55:2.65)));
+         d.strides[i]=strideBudget(stride,lunge,height);
          if(lunge)ut.cue58('dash',.72,0,.84);
        }
        const dx=ease(t,a,z)-ease(prev,a,z);
        if(dx>0){
          const length=dx*d.strides[i];
          advance(length);
-         if(lunge)d.travel+=length;
+         if(lunge){
+           d.travel+=length;
+           // The marker is drawn after this frame's displacement.
+           if(pose.lane)pose.lane[1]=max(1,pose.lane[1]-length);
+         }
        }
        const wind=heavy?.206:low?.232:.158,follow=heavy?.17:low?.215:.142;
        const cut=env(beat-wind-.028,beat-.071,beat+.092,beat+follow+.16);
@@ -28471,6 +28786,12 @@ function installDoom(b,p){
      const draw=env(0,.56,1.43,2.2);
      pose.glow=draw;arms[0]=[1.8*draw,.42,.65,-.78,draw*1.35];
      if(t<.53)advance(dt*(gap()>14?7.2:gap()>9?0:-8.8),dt*3.1*d.sign);
+     // Follow the flying swords on foot. A reflected volley leaves him
+     // exposed in place, and the regular recovery starts at the same beat.
+     if(height<=5.3&&t>.72&&t<1.9&&!d.bolts.some(x=>!x.dead&&x.returning)){
+       const stride=min(max(0,gap()-5.2),dt*(e?12:10)*env(.72,1.05,1.58,1.9))*sat(facing());
+       advance(stride);pose.lean=.24*sat(stride/max(.001,dt*10));
+     }
      if(t<2.3&&!d.bolts.some(x=>x.returning)){
        let eta=Infinity;
        for(const v of d.bolts)if(!v.dead)eta=min(eta,max(0,v.wait-v.age)+max(0,v.g.position.distanceTo(pm)-1.9)/39);
@@ -28544,7 +28865,7 @@ function installDoom(b,p){
    const jumped=kind==='rift'&&prev<.88&&t>=.88;
    const dx=jumped?0:pos.x-oldX,dz=jumped?0:pos.z-oldZ,dist=hypot(dx,dz);
    pose.cycle=d.cycle+=min(dist*1.92,14*dt);
-   pose.walk=sat(dist/(max(dt,.001)*6.8));
+   pose.walk=kind==='sky'?0:sat(dist/(max(dt,.001)*6.8));
    pose.wind=sat(dist/(max(dt,.001)*11));
    pose.drive=(sin(b.yaw)*dx+cos(b.yaw)*dz)/max(.001,dist);
    pose.side=(cos(b.yaw)*dx-sin(b.yaw)*dz)/max(.001,dist);
@@ -28562,13 +28883,13 @@ function installDoom(b,p){
    }
    d.pose=pose;
    art.frame(kind,t,dt,pose);steel.frame(pose,t,dt);tell(pose,t);spell.frame(kind,t,dt);b._syncPhysicsBodies();
-   if(kind===d.kind&&t>=end){
+   if(kind===d.kind&&t>=d.until){
      if(kind==='storm'){
        begin('break');signal('劍陣耗盡　追擊',1.46);
      }else if(kind==='ward'){
        duel.baits++;begin('crack');signal('架劍落空　搶攻',1);
      }else if(kind==='ready'||kind==='step'||kind==='rite'||kind==='pursuit')next();
-     else if(shouldGuard()&&kind!=='break')begin('ward');
+     else if(shouldGuard()&&kind!=='break'&&!wantsSky105())begin('ward');
      else begin('step');
    }
  }
@@ -29003,6 +29324,7 @@ function doomEntry(intro,struck=false){
  function stop(){
    if(done)return;
    done=true;ho=null;cleanup?.();
+   if(d.replay105){d.replay105();return}
    if(struck){
      d.call99?.dispose();
      b.yaw=origin+turnBy;b.flashTimer=0;d.impact=0;
@@ -29017,7 +29339,7 @@ function doomEntry(intro,struck=false){
    Ji.t0=performance.now();Ji.frames=0;
    if(Ue)Vn.reset();else if(!document.pointerLockElement)bc();
  }
- if(!intro||calmFlight.matches){stop();return}
+ if(!intro||calmFlight.matches&&!d.replay105){stop();return}
  const overlay=document.createElement('div');
  overlay.id='doom-call96';
  overlay.innerHTML=`<style>
@@ -29227,7 +29549,7 @@ function doomEntry(intro,struck=false){
    const dt=Math.min(.1,elapsed);t+=dt;
    // Three complete breaths bring head and shoulder sway back to frame zero.
    d.age=t*(2*PI/.8)/8.15;
-   if(t>=8.15){stop();vn.render();return}
+   if(t>=8.15){stop();if(!d.replay105)vn.render();return}
    sound.step(t);pose(dt,voice.step(t,dt));camera();lettering();
  }
  ho={stop,draw,toggle:stop};ja.getDelta();draw(0);
@@ -30198,6 +30520,136 @@ function inkTitles101(){
  return {canvas,frame}
 }
 
+// The tea surface folds into a lens. Static attributes encode the dust field.
+// The source clock is always the music clock (seconds since the titles).
+function darkTea105(put,batch){
+ const aspect={value:1};
+ const space=put(new Ee(2,2),`
+   void main(){
+     v=position.xy*.5;
+     gl_Position=vec4(position.xy,.99999,1.);
+   }`,`
+   uniform float ratio;
+   float hash(vec2 p){
+     vec3 g=fract(p.xyx*vec3(.1031,.1030,.0973));
+     g+=dot(g,g.yzx+33.33);
+     return fract((g.x+g.y)*g.z);
+   }
+   float fog(vec2 p){
+     vec2 i=floor(p),f=fract(p);f=f*f*(3.-2.*f);
+     return mix(mix(hash(i),hash(i+vec2(1,0)),f.x),
+                mix(hash(i+vec2(0,1)),hash(i+1.),f.x),f.y);
+   }
+   mat2 rotate(float a){float x=cos(a),y=sin(a);return mat2(x,y,-y,x);}
+   float silk(vec2 p){
+     mat2 axis=mat2(1.56,1.22,-1.22,1.56);
+     float val=.52*fog(p);
+     p=axis*p+7.37;val+=.26*fog(p);p=axis*p+6.61;val+=.13*fog(p);
+     p=axis*p+3.26;val+=.065*fog(p);p=axis*p;val+=.032*fog(p);
+     return val;
+   }
+   float stars(vec2 p){
+     vec2 cell=floor(p);
+     float live=hash(cell+2.08);
+     vec2 d=fract(p)-vec2(hash(cell),hash(cell+1.))*.83-.085;
+     return smoothstep(.94,1.,live)*(.99-smoothstep(.015,.094,length(d)))*(.65+.35*cos(8.*u+live*303.));
+   }
+   void main(){
+     vec2 pt=v*vec2(ratio,1.);
+     float flash=pulse((u-1.428)*20.);
+     float tunnel=smoothstep(.4,1.04,u);
+     vec3 c=vec3(.003,.005,.025);
+     if(u<1.54){
+       vec2 a=pt-vec2(.18*sin(u*3.1),.074*cos(5.*u));
+       float r=length(a);
+       float j=fog(vec2(pt.x*2.+u*6.,pt.y*9.))+.3*fog(pt*14.-u*2.);
+       float halo=pulse(5.*(r-.29));
+       c+=vec3(.055,.02,.133)*halo*j+vec3(.015,.104,.19)*j*j*pulse(a.y*4.);
+       c+=mix(vec3(.08,.018,.16),vec3(.12,.48,.74),tunnel)*pulse(12.*r);
+       c+=vec3(.65,.9,1.)*pulse(42.*r)*tunnel;
+       c+=vec3(.4,.26,.6)*stars(a*66.);
+     }
+     if(u>1.32){
+       float reveal=smoothstep(1.38,1.57,u);
+       float rest=smoothstep(1.43,3.2,u),pull=smoothstep(2.76,3.52,u);
+       vec2 centre=vec2((.136-.088*rest)*min(1.68,ratio),.028+.082*rest);
+       vec2 a=pt-centre;
+       float size=(.382-.104*rest)*(1.-pull*.84)*min(1.,ratio*1.22);
+       float r=length(a)/size;
+       vec2 n=a/max(.0001,length(a));
+       float theta=atan(n.y,n.x);
+       float key=.56+.44*dot(n,vec2(.66,.75));
+       vec2 warp=rotate(-.15*u+1.06/max(.57,r))*a;
+       vec2 q=warp*3.9;
+       float h=silk(q+vec2(.05*u,2.7));
+       float lace=silk(q*2.9+n*h*1.52-vec2(.12*u,5.));
+       float clouds=smoothstep(.37,.88,h+.61*lace-.18);
+       float striation=pulse((r-1.18-.15*(h-.46))*3.);
+       vec3 ring=mix(vec3(.2,.51,1.),vec3(.31,.99,.84),.5+.5*sin(theta+.4));
+       vec3 sunset=mix(ring,vec3(1.,.74,.46),smoothstep(.62,1.,key));
+       vec3 voidColor=vec3(.001,.005,.026);
+       voidColor+=vec3(.08,.24,.56)*clouds*clouds;
+       voidColor+=vec3(.77,.92,1.)*(stars(warp*69.)+.45*stars(warp*119.))*(.4+clouds);
+       float edge=r-1.;
+       float bloom=pulse(edge*5.4)*(.2+2.8*pow(max(.01,lace),2.));
+       voidColor+=sunset*(bloom*.74+2.3*striation*clouds*clouds*(.4+key));
+       voidColor+=sunset*(.7+.7*key)*pulse((edge-.07*h)*22.);
+       voidColor+=vec3(.98,.98,.89)*pulse(edge*148.)*1.7;
+       voidColor+=ring*pulse((edge-.136-.015*sin(theta*7.+4.*u))*190.)*.43;
+       voidColor+=sunset*.23*pulse((edge-.36)*64.)*(.5+.5*cos(theta*52.+u*2.));
+       // Thin, rotating filaments curve around the event horizon.
+       vec2 beam=rotate(-.19+.092*rest)*a;
+       float bend=.14*size/(.21+abs(beam.x)/size);
+       float z=beam.y+bend-.045;
+       voidColor+=vec3(.38,.83,1.)*(.95*pulse(z*154.)+.25*pulse(z*32.))*(.18+lace);
+       voidColor=mix(vec3(.0005,.001,.007),voidColor,smoothstep(.971,1.002,r));
+       voidColor+=vec3(.24,.84,1.)*pulse(115.*edge)*1.27;
+       voidColor+=vec3(.73,1.,.93)*pull*(pulse(15.*a.y)*pulse(3.*a.x)+.32*pulse(length(a)*3.));
+       c=mix(c,voidColor,reveal);
+     }
+     gl_FragColor=vec4(c+vec3(.82,.95,1.)*flash*1.34,1.);
+   }`);
+ space.name='水鏡蝕日';space.material.depthWrite=false;space.material.depthTest=false;space.renderOrder=-1200;
+ space.material.uniforms.ratio=aspect;
+ // Each filament travels down a perspective cylinder. Rotate that cylinder
+ // across the line of sight, so the incoming bands open into a tunnel.
+ const stream=put(batch(Array.from({length:Ue?548:978},(_,i)=>[i*2.39996323,(i*77%547)/547,(i*153%821)/821])),`
+   attribute vec3 cell;
+   uniform float ratio;
+   varying float brightness,seed;
+   void main(){
+     float a=cell.x+u*.21,rate=1.1+cell.y*1.47;
+     float turn=smoothstep(.34,1.02,u);
+     float flight=fract(cell.z+u*rate);
+     float front=sin(flight*3.14159265);
+     float band=step(.88,cell.y);
+     float wide=(.0012+.0025*cell.z+.005*band)*(.46+.54*front);
+     float size=(.055+.488*cell.y)*front;
+     vec2 dir=vec2(cos(a),sin(a));
+     vec2 straight=vec2((.5-flight)*ratio*1.88,(fract(cell.x*3.07)-.5)*1.47);
+     float depth=.016+1.51*flight*flight;
+     vec2 outp=dir*depth+vec2(.18*sin(u*3.1),.074*cos(5.*u));
+     vec2 p=mix(straight,outp,turn);
+     vec2 line=mix(vec2(-1.,.036*sin(u*7.)),dir,turn);
+     p+=line*position.x*size*mix(1.,depth*1.35,turn);
+     p+=vec2(-line.y,line.x)*position.y*wide*mix(1.,.22+depth,turn);
+     v=position.xy;seed=cell.y+cell.z*1.41;
+     brightness=front*smoothstep(.0,.19,u)*(1.-smoothstep(1.33,1.64,u));
+     gl_Position=vec4(p*2./vec2(ratio,1.),cell.y>.955?-.21:.9999,1.);
+   }`,`
+   varying float brightness,seed;
+   void main(){
+     float x=1.-abs(v.x),d=abs(v.y);
+     float streak=x*(.49*pulse(d*3.)+1.47*pulse(d*14.)+.16*(1.-d));
+     vec3 c=mix(vec3(.41,.04,1.),vec3(.06,.58,1.),smoothstep(.17,.88,fract(seed)));
+     if(seed>1.94)c=vec3(1.,.15,.5);
+     c+=vec3(.82,1.,1.)*pulse(d*18.);
+     gl_FragColor=vec4(c,brightness*streak);
+   }`,true);
+ stream.material.uniforms.ratio=aspect;stream.renderOrder=6;
+ return {space,stream,frame(u){aspect.value=Me.aspect;stream.visible=u<1.66}}
+}
+
 // The seal starts at his feet. Water, membrane and panels all share the
 // same origin and music clock, even on a dropped frame or a short skip.
 function bloomRoom103(b){
@@ -30269,7 +30721,7 @@ function bloomRoom103(b){
  `,`
    void main(){
      float h=v.y,a=v.x*tau;
-     float top=(u-1.82)*.96;
+     float top=(u-2.80)*1.39;
      float edge=h-top+.013*cos(a*24.)+.07*cos(a*6.+u);
      float t=a*36.,s=h*134.;
      float lines=pulse(6.*sin(t+s*.15))+pulse(6.*sin(t-s*.15));
@@ -30277,7 +30729,7 @@ function bloomRoom103(b){
      float lip=pulse(edge*30.)+.23*pulse(edge*6.);
      vec3 c=vec3(.05,.54,.58)*(.23+.29*lines+.33*air)*(1.-h*.68);
      c+=vec3(.36,1.,.81)*lip+vec3(1.,.8,.52)*pulse(87.*edge);
-     gl_FragColor=vec4(c,(1.-smoothstep(-.02,.1,edge))*(1.-smoothstep(3.,3.9,u)));
+     gl_FragColor=vec4(c,(1.-smoothstep(-.02,.1,edge))*(1.-smoothstep(3.44,3.97,u)));
    }
  `,true);
  // Each cell is an independent four-vertex panel. No object allocation
@@ -30292,6 +30744,7 @@ function bloomRoom103(b){
    g.setAttribute('position',new Yt(xyz,3));g.setAttribute('cell',new Yt(code,3));g.setIndex(idx);
    return g
  }
+ const well=darkTea105(put,batch);
  const cells=[];
  for(let f=0;f<5;f++)for(let j=0;j<(f===4?16:6);j++)for(let i=0;i<16;i++)cells.push([i,j,f]);
  const tiles=put(batch(cells),`
@@ -30301,7 +30754,7 @@ function bloomRoom103(b){
      vec2 grid=cell.xy-7.5;float a=cell.z*tau*.25;
      seed=fract(sin(dot(cell,vec3(16.1,27.72,3.91)))*6235.79);
      bool roof=cell.z>3.5;
-     float delay=roof?3.12+.44*(1.-max(abs(grid.x),abs(grid.y))*.13):2.52+cell.y*.104+.12*abs(grid.x)*.13;
+     float delay=roof?3.26+.29*(1.-max(abs(grid.x),abs(grid.y))*.13):2.90+cell.y*.079+.12*abs(grid.x)*.13;
      k=sat((u-delay-seed*.115)/.414);bank=roof?1.:0.;
      float f=curve(k);
      vec2 t=v*f*.495;
@@ -30349,9 +30802,9 @@ function bloomRoom103(b){
  function warm(){
    if(!old)frame(0);
    // Bind the exact lights, fog, buffer format and attributes of this shot.
-   const o=[water,shell,sparks,tiles,b.doom.art.outfit,b.doom.art.shade][prime++];
+   const o=[well.space,well.stream,water,shell,sparks,tiles,b.doom.art.outfit,b.doom.art.shade][prime++];
    if(o){const list=[];o.traverse(m=>list.push(m));warmCasts101(list,false)}
-   return prime>=6
+   return prime>=8
  }
  function frame(u){
    if(!old){
@@ -30361,17 +30814,28 @@ function bloomRoom103(b){
      root.visible=true
    }
    root.position.copy(b.root.position);root.rotation.y=b.yaw;
-   time.value=u;shell.visible=u>1.82&&u<3.9;tiles.visible=u>2.51;
-   sparks.visible=u>.22;
+   time.value=u;well.frame(u);
+   shell.visible=u>2.81&&u<3.97;tiles.visible=u>2.89;
+   water.visible=u>1.39;sparks.visible=u>1.43;
    const e=(a,z)=>It.smoothstep(u,a,z);
-   const raise=e(0,1.78),drop=e(1.87,2.99),zoom=e(2.48,4.14);
-   const theta=-.85+.94*raise+.56*drop-.61*zoom;
-   const r=(11.65+5.9*raise+11.*drop-16.*zoom)*Math.min(1.35,Math.max(1,1.08/Me.aspect));
-   const y=2.22+24.67*raise-24.6*drop+4.6*zoom;
+   const bend=e(.19,1.315),rest=e(1.43,3.04),seal=e(2.86,4);
+   const surge=Math.exp(-Math.abs(u-1.43)*16);
+   // Side-on motion flips into reverse perspective. The camera almost
+   // stops here, allowing the horizon and his outline to separate.
+   const theta=-1.52+1.28*bend+.42*rest-.23*seal;
+   const r=(6.18+4.96*bend+2.8*rest+13.*seal)*Math.min(1.53,Math.max(1,1.08/Me.aspect));
+   const y=3.26-1.61*bend+.59*rest+.74*seal;
+   const look=4.03-.37*bend+.21*rest+12.64*seal;
+   const pan=(.81+1.95*bend-1.21*rest)*(1-seal)*Math.min(1,Me.aspect);
    Me.position.copy(root.localToWorld(new A(Math.sin(theta)*r,y,-Math.cos(theta)*r)));
-   Me.lookAt(root.localToWorld(new A(0,2.42-2.08*raise+6.42*drop+8.6*zoom,zoom*6)));
-   Me.rotateZ(.063*Math.sin(3.1*u)*Math.sin(.785*u));
-   Me.fov=42+17*raise+12*drop+7*zoom;Me.updateProjectionMatrix()
+   Me.lookAt(root.localToWorld(new A(-Math.cos(theta)*pan,look,6*seal-Math.sin(theta)*pan)));
+   Me.rotateZ((-.012-.155*Math.sin(3.14159*bend)+.025*rest)*(1-seal));
+   Me.fov=39+19*bend-8*rest+25*seal+11*surge;Me.updateProjectionMatrix();
+   rim.intensity=2.5+2.62*bend+6*surge+.43*seal;
+   rim.color.setRGB(.27,.64,.97);
+   key.intensity=1.44-1.22*bend+.86*seal;
+   fill.intensity=.42-.39*bend+.51*seal;
+   scene.environmentIntensity=.13-.11*bend+.08*seal;
  }
  function dispose(){
    if(old){
@@ -30394,13 +30858,13 @@ function doomRite97(b,p,ui){
  const entry=d.origin,focusLock=p.focusPart,wasAuto=p.autoFocus;
  let expansion=null,prefetched=false,t=0,clock=0,tea=null,done=false,sealed=false;
  const e=(a,c)=>It.smoothstep(t,a,c),env=(a,m,h,z)=>e(a,m)*(1-e(h,z));
- const short=calmFlight.matches;
+ const short=calmFlight.matches&&!d.replay105;
  const eyes=()=>J.head.localToWorld(new A(0,.108,.122));
  const spine=()=>J.torso.localToWorld(new A(0,.24,.05));
  function offset(point,x,y,z){
     return point.clone().add(new A(x*cos(b.yaw)+z*sin(b.yaw),y,z*cos(b.yaw)-x*sin(b.yaw)));
  }
- const hero=p.mesh,fx=d.art.fx;
+ const hero=p.mesh,fx=d.art.fx,airStart=src.y;
  const before={fx:fx.visible,filter:bi.style.filter,exposure:Gn.toneMappingExposure};
  vs();wi('arrival');Wt.interrupt();clearSpellShots();
  if(Wt.mage)while(Wt.mage.beams?.length)Wt.mage._endBeam(Wt.mage.beams.length-1);
@@ -30487,6 +30951,7 @@ function doomRite97(b,p,ui){
    handoff.pos=Me.position.clone();handoff.look=Me.quaternion.clone();
  }
  function acting(dt,mouth){
+   if(!sealed&&airStart>0)src.y=airStart*(1-e(0,1.08));
    const hit=env(0,.28,.33,.76),bend=env(.38,1.16,1.71,2.89),bow=env(.64,1.24,1.58,2.64);
    const clap=env(1.85,3.19,7.73,8.75),release=env(7.74,8.53,9.36,10.12);
    const stance=env(9.02,9.38,9.48,10.1);
@@ -30600,6 +31065,7 @@ function doomRite97(b,p,ui){
  }
  function stop(){
    if(done)return;
+   if(d.replay105){dispose();ho=null;d.replay105();return}
    approachRoom();dispose();ho=null;d.art.frame('ready',0,0,readyPose());b._syncPhysicsBodies();
    Me.position.copy(handoff.pos);Me.quaternion.copy(handoff.look);Me.fov=zoom;Me.updateProjectionMatrix();
    room.frame(3.2,0,'ready',0);ui.onDone();p.invulnTimer=max(.84,p.invulnTimer);
@@ -30614,7 +31080,7 @@ function doomRite97(b,p,ui){
    const dt=min(.105,elapsed);
    if(!document.hidden)clock+=clock>=3.35?min(1,elapsed):dt;
    d.t=clock;b.stateTimer=max(0,21.61-clock);
-   if(clock>=21.61||short){stop();vn.render();return}
+   if(clock>=21.61||short){stop();if(!d.replay105)vn.render();return}
    const mouth=audio.step(clock,dt);
    if(clock>=3.81&&clock<7.21){
      t=3.81;tea??=d.tea103||doomTea98(b);d.tea103=null;tea.frame(clock-1.56);titles();vn.render();return
@@ -30662,6 +31128,7 @@ function doomRite97(b,p,ui){
 const codexMoves104=[
   {phase:1,title:'通話中斷',cue:'柏起司拿著手機講個不停，挨了第一下才肯掛斷。',counter:'先繞到背後瞄準命結，讓開場第一擊打出兩倍半傷害。',kind:'call'},
   {phase:1,title:'追月步',cue:'拉開距離後，他壓低肩膀加速追來，還會跟著你轉彎。',counter:'留著閃避等他落腳，盯緊接下來的突刺或劍氣。',kind:'pursuit'},
+  {phase:1,title:'凌空追斬',cue:'你飛高時，他會升空鎖定方向，斜衝劈下。二階還會回身再斬一次。',counter:'等他鎖定後側閃或急降。劍鋒貼身時瞬防，能將他打落。',kind:'sky'},
   {phase:1,title:'滑步突刺',cue:'貼身時他先撤半步，劍尖沿地上的狹長光帶直刺。',counter:'等光帶定向再橫移，擋下突刺還得防一記回身斬。',kind:'thrust'},
   {phase:1,title:'迴身斬',cue:'左右兩劍接得很快，第三劍卻慢了半拍，貼地掃來。',counter:'躲過前兩劍先別急著跳，等他壓低身子再躍過劍鋒。',kind:'sweep'},
   {phase:1,title:'交錯斬',cue:'三次快斬後兩把劍同時揚起，綠光亮起時正在蓄力。',counter:'趁綠光還亮著打中他，就能截斷最後的雙劍重斬。',kind:'cross'},
@@ -30706,6 +31173,21 @@ function codexPose104(kind,time=0){
      pose(.85,-.3,.35,.36,[-.56,.43,.37,-2.45,-.29],[.18,.35,.58,2.24,-.36]);
      p.wind=.92;p.walk=.64;p.drive=1;p.cycle=1.04+.09*sway;
      break;
+   case 'sky': {
+     // Keep the airborne silhouette on frame zero. The right-hand blade
+     // generates its blue trail from real positions only on the downstroke.
+     const t=(time+.81)%3;
+     const e=(a,b)=>It.smoothstep(t,a,b);
+     const sweep=e(.65,1.14)-e(1.72,2.78),speed=Math.sin(Math.PI*e(.65,1.14));
+     const trail=e(.58,.75)*(1-e(1.06,1.39));
+     pose(-.33+.61*sweep,-.58+1.12*sweep,.22+.29*speed,.10+.13*sweep,
+       [1.59-.69*sweep,.55-.34*sweep,.31,-1.31+2.21*sweep,.74-1.33*sweep,trail],
+       [-.44+.4*sweep,.64,.36,2.41-.38*sweep,-.42+.33*sweep]);
+     p.hover=.59+.43*(1-sweep)+.055*breath;
+     p.wind=.73+.32*speed;p.drive=1;p.enchanted=1;
+     p.flareSide=0;p.flare=.15+.74*trail;
+     break;
+   }
    case 'thrust':
      pose(-.91,.46,.33,.27,[1.64,.14,.19,-.22,-.22],[-.41,.57,.18,2.38,-.37]);
      p.wind=.8;p.flare=.48+.17*pulse;p.flareSide=0;
@@ -31044,7 +31526,7 @@ function archiveArt104(){
    const jump=first;
    if(first){dt=0;first=false}
    time.value+=dt;d.age=age+=dt;
-   const pose=codexPose104(kind,age);
+   const pose=codexPose104(kind,age);root.position.y=pose.hover||0;
    art.frame(kind,age,dt,pose);
    phone?.lift(0);sign?.frame(3.55+Math.sin(age*2)*.08);
    root.updateMatrixWorld(true);fx.frame(kind,age,pose);
@@ -31052,7 +31534,7 @@ function archiveArt104(){
    cam.setViewOffset(w,h,w/2-X,h/2-Y,w,h);
    const wide=['grand','moons','storm','phalanx','rift'].includes(kind);
    let height=wide?9.35:6.64,width=wide?9.48:kind==='call'||kind==='rite'?4.46:kind==='ready'?10.45:8.7;
-   target.set(0,wide?4.03:2.86,0);
+   target.set(0,wide?4.03:kind==='sky'?3.42:2.86,0);
    if(part==='face'){
      art.eyes.getWorldPosition(target);height=2.19;width=2.12;target.y-=.22
    }else if(part==='seal'){
@@ -31156,17 +31638,29 @@ function createArchive104(){
    if(choices.length===1)select(delta>0?entries[0]:entries.filter(m=>m.phase===2).at(-1));
    else select(choices[(i+delta+choices.length)%choices.length])
  }
- function show(){
+ function show(resume){
+   // Clone after unlock. Both entrances use one set of labels and clip IDs.
    if(!window.doomUnlocked104()||!Lr||ne!=='title'||rig)return;
+   if(!q('.rival-cinema105')){
+     const clips=document.querySelector('#start-screen .rival-cinema105').cloneNode(true);
+     clips.querySelector('b').textContent='動畫重播';
+     q('.a104-head').after(clips)
+   }
    ++prepRequest;rig=archiveArt104();oldExposure=Gn.toneMappingExposure;Gn.toneMappingExposure=1.1;
    document.body.appendChild(page);wi('archive104');Kn.classList.add('hidden');page.hidden=false;
-   chapter=clock=0;opening=true;select(entries[0]);close.focus({preventScroll:true})
+   chapter=clock=0;opening=true;select(resume?.item||entries[0]);
+   if(resume){
+     focus(resume.part);goalYaw=resume.yaw;goalPitch=resume.pitch;zoom=resume.zoom;auto(resume.spinOn);
+     opening=true;tick(0);book.scrollTop=resume.scroll;
+     resume.button.focus({preventScroll:true});
+     resume.button.scrollIntoView({block:'nearest',inline:'nearest'})
+   }else close.focus({preventScroll:true})
  }
  function leave(){
    if(!rig)return;
    pointers.clear();auto(false);page.hidden=true;page.remove();
    rig.dispose();rig=null;Gn.toneMappingExposure=oldExposure;
-   wi('title');Kn.classList.remove('hidden');rd('settings');
+   wi('title');Kn.classList.remove('hidden');if(Kn.dataset.screen!=='settings')rd('settings');
    document.getElementById('inspect-doom')?.focus({preventScroll:true})
  }
  function tick(dt){
@@ -31182,7 +31676,17 @@ function createArchive104(){
    rig.draw(still?0:dt,rect,yaw,pitch,zoom,part,opening||still);
    dirty=false;opening=false
  }
- document.addEventListener('click',e=>{if(e.target.closest?.('#inspect-doom'))show()});
+ document.addEventListener('click',e=>{
+   if(e.target.closest?.('#inspect-doom'))return show();
+   const button=e.target.closest?.('[data-replay105]');
+   if(!button||!window.doomUnlocked104()||!Lr)return;
+   const film=button.dataset.replay105;
+   if(page.contains(button)&&rig){
+     const resume={item:picked,part,yaw,pitch,zoom,spinOn,scroll:book.scrollTop,button};
+     leave();
+     window.playDoom105(film,()=>show(resume))
+   }else if(ne==='title'&&button.closest('#start-screen'))window.playDoom105(film)
+ });
  close.onclick=leave;spin.onclick=()=>auto(!spinOn);
  q('[data-prev]').onclick=()=>cycle(-1);q('[data-next]').onclick=()=>cycle(1);
  for(const btn of all('[data-phase]'))btn.onclick=()=>select(entries.find(m=>m.phase===+btn.dataset.phase));
