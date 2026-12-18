@@ -20096,7 +20096,7 @@ function knightTick58(b,h,dt,clock,shake){
    if(q.y>4.1)return launch73();
    b.state='telegraph';enter('glide');f.sign=-f.sign;
    f.from=p.clone().setY(0);f.y=p.y;glideLane(q);
-   f.aiming=f.index===2;
+   f.aiming=f.index===2;f.edgeCued=false;
    f.hold=f.aiming?(hard?.36:.40):0;
    f.wait=f.aiming?f.hold+(hard?.74:.88):[.83,.72][f.index]*(hard?.85:1);
    f.width=(f.aiming?2.78:2.18)+(hard?.21:0);
@@ -20107,10 +20107,31 @@ function knightTick58(b,h,dt,clock,shake){
      f.heading=f.range>.01?Math.atan2(q.x-p.x,q.z-p.z):b.yaw;
      f.cone=Math.min(Math.PI/4,4.6/Math.max(1,f.range));
      f.adjust=0;f.damaged=false;
-     fx.line(f.from,f.to,f.width,0,true);
-     mark('掠潮 3/3 · 蓄勢追蹤',f.wait,false);
      cue('gather')
    }else cue('glide')
+ }
+ // Resolve contact and any change of stroke before drawing the lane.
+ // strike() spends a stroke even on a dodge. Leave the sword wake, but
+ // never show a dangerous trail behind the knight or after contact.
+ function glideWarning(){
+   const t=f.age,name='掠潮連斬 '+(f.index+1)+'/3';
+   if(f.hit){mark(name,0,false);return}
+   fx.line(p,f.to,f.width,seaClamp((t-f.hold)/(f.wait-f.hold)),f.aiming);
+   if(f.aiming){mark('掠潮 3/3 · 蓄勢追蹤',f.wait-t,false);return}
+   const danger=q.y<=3.86&&knightRange58(q,p,f.to)<=f.width;
+   if(!danger){mark(name+' · 線外',f.wait+f.span-t,false);return}
+
+   // Invert the easing on the original segment, not the shrinking lane.
+   // The sound and the warning both count down to first contact.
+   const dx=q.x-f.from.x,dz=q.z-f.from.z,z=f.to.z-f.from.z,x=f.to.x-f.from.x;
+   const length=Math.max(.001,f.length);
+   const side=(dx*z-dz*x)/length;
+   const near=seaClamp(((dx*x+dz*z)/length-Math.sqrt(Math.max(0,f.width**2-side**2)))/length);
+   const left=f.wait+f.span*(.5-Math.sin(Math.asin(1-2*near)/3))-t;
+   mark(f.index===2?'掠潮 3/3 · 已定向，側閃':name+' · 橫向離開紅線',left,true);
+   if(!f.edgeCued&&left>0&&left<=.30*speed){
+     f.edgeCued=true;cue('edge')
+   }
  }
  function lockSpin(){
    if(q.y>4.1)return launch73();
@@ -20223,14 +20244,6 @@ function knightTick58(b,h,dt,clock,shake){
    p.lerpVectors(f.from,f.to,v);p.y=alt*(1-seaEase(u*3.2))+.14*Math.sin(u*Math.PI);
    pose.cut=u;pose.load=k*(1-v);pose.slip=Math.sin(u*Math.PI);
    pose.swing=seaEase(u*3.4)*(1-seaEase((u-.64)/.36));pose.twirl=f.sign*Math.PI*2*v;
-   fx.line(f.from,f.to,f.width,seaClamp((t-f.hold)/(f.wait-f.hold)),f.aiming);
-   const danger=knightRange58(q,p,f.to)<f.width&&q.y<3.86;
-   const dx=q.x-f.from.x,dz=q.z-f.from.z,z=f.to.z-f.from.z,x=f.to.x-f.from.x;
-   const side=(dx*z-dz*x)/Math.max(.001,f.length);
-   const near=seaClamp(((dx*x+dz*z)/Math.max(.001,f.length)-Math.sqrt(Math.max(0,f.width**2-side**2)))/Math.max(.001,f.length));
-   const hitTime=f.wait+f.span*(.5-Math.sin(Math.asin(1-2*near)/3));
-   if(f.aiming)mark('掠潮 3/3 · 蓄勢追蹤',f.wait-t,false);
-   else mark(end?'掠潮 3/3 · 已定向，側閃':'掠潮連斬 '+(f.index+1)+'/3 · 橫向離開紅線',hitTime-t,danger);
    if(t>=f.wait){
      if(!f.fired){b.state='attack';f.fired=true;cue('slice');slash(f.width,p);shake?.(.16)}
      f.origin.copy(p).y=0;
@@ -20300,6 +20313,7 @@ function knightTick58(b,h,dt,clock,shake){
    if(u===1)release(hard?1.61:2.35)
  }
  function finish(){
+   if(f.mode==='glide')glideWarning();
    fx.cut(f.origin,f.radius,f.slash,f.side,f.angle);
    knightPose58(b,f,clock,dt,pose);
    const crossing=b.hairStep76;
