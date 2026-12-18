@@ -20274,9 +20274,14 @@ function knightTick58(b,h,dt,clock,shake){
    if(!(b.stateTimer>0)||b.stateTimer>4)b.stateTimer=knightBreakDuration(b);
    enter('down');cue('break')
  }
+ // Use the same chest-height ray for the warning and the strike.
+ function strikeBlocked(at){
+   const origin=f.strikeOrigin??=new A();
+   return wallTrace(b.gameWorld,origin.copy(at).setY(1.1),q,.07)
+ }
  function strike(at,damage,reach,close,aerial=false){
    if(f.hit||q.y>reach||h.isDead)return;
-   if(!aerial&&wallTrace(b.gameWorld,at.clone().setY(1.1),q,.07))return;
+   if(!aerial&&strikeBlocked(at))return;
    f.hit=true;
    const knock=q.clone().sub(at).setY(.47).normalize().multiplyScalar(close?11:14);
    b.parried=false;
@@ -20501,6 +20506,18 @@ function knightTick58(b,h,dt,clock,shake){
      f.edgeCued=true;cue('edge')
    }
  }
+ const spinLead=.30,spinReach=2.64;
+ function spinWarning(){
+   const left=f.wait-f.age,end=f.index===1,late=left<=spinLead*speed;
+   const inside=q.y<=spinReach&&knightRange58(q,f.to,f.to)<=f.width;
+   const risk=inside&&!strikeBlocked(f.to);
+   fx.disc.show(f.to,f.width,seaClamp(f.age/f.wait),calmFlight.matches?0:clock);
+   // Keep the swing audible everywhere. Only the personal dodge cue
+   // requires exposure, including a late step out from behind cover.
+   if(risk&&late&&!f.edgeCued){f.edgeCued=true;cue('edge')}
+   const action=!inside?'範圍外':!risk?'掩體後':late?'即將出刀':end?'延遲蓄勢':'離開紅圈';
+   mark((end?'回潮 2/2 · ':'洋流旋斬 1/2 · ')+action,left,risk)
+ }
  function lockSpin(){
    if(q.y>4.1)return launch73();
    b.state='telegraph';enter('spin');
@@ -20654,21 +20671,15 @@ function knightTick58(b,h,dt,clock,shake){
    pose.twirl=f.sign*Math.PI*2*swing;
    // The return stroke holds the raised sword longer. Both cuts have
    // the same final tell, driven by combat time so hit-stop pauses it.
-   const left=f.wait-t,lead=.30;
-   const raised=seaEase(t/Math.min(.62,f.wait-lead));
+   const left=f.wait-t,realLeft=left/speed;
+   const raised=seaEase(t/Math.min(.62,f.wait-spinLead));
    pose.cut=swing;pose.load=raised*seaEase(left/.22);pose.swing=Math.sin(swing*Math.PI);
-   pose.edge=seaEase((lead-left)/.12)*seaEase((left+.12)/.21);
+   pose.edge=seaEase((spinLead-realLeft)/.12)*seaEase((realLeft+.12)/.21);
    pose.slip=.49*Math.sin(flight*Math.PI);
-   if(t<f.wait){
-     fx.disc.show(f.to,f.width,k,clock);
-     if(!f.edgeCued&&left<=lead){f.edgeCued=true;cue('edge')}
-     const risk=knightRange58(q,f.to,f.to)<=f.width&&q.y<=2.64;
-     const action=f.edgeCued?(risk?'即將出刀':'圈外'):(end?'延遲蓄勢':'離開紅圈');
-     mark((end?'回潮 2/2 · ':'洋流旋斬 1/2 · ')+action,left,risk)
-   }else if(!f.fired){
+   if(t>=f.wait&&!f.fired){
      b.state='attack';f.fired=true;cue(end?'double':'spin');slash(f.width,p);
      if(!calmFlight.matches)shake?.(.23);
-     if(knightRange58(q,f.to,f.to)<=f.width)strike(p,end?32:24,2.64,true)
+     if(knightRange58(q,f.to,f.to)<=f.width)strike(p,end?32:24,spinReach,true)
    }else if(t>=f.wait+.29){
      if(end)release(hard?1.51:2.18);
      else {f.index++;f.sign=-f.sign;lockSpin()}
@@ -20695,6 +20706,7 @@ function knightTick58(b,h,dt,clock,shake){
  }
  function finish(){
    if(f.mode==='glide')glideWarning();
+   else if(f.mode==='spin'&&!f.fired)spinWarning();
    else if(f.mode==='echo')echoWarning();
    fx.cut(f.origin,f.radius,f.slash,f.side,f.angle);
    knightPose58(b,f,clock,dt,pose);
