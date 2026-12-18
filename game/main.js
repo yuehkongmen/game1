@@ -433,6 +433,7 @@ Object.assign(Sound58.score,{
  knight_echo:[['pearl',.67,1.23],['crystal',.43,.66,.047],['feathers',.57,1.52,.13]],
  knight_dive:[['rush',.86,1.45],['pearl',.48,.78],['edge',.37,1.17,.082]],
  knight_splash:[['splash',1.06,1.16],['snap',.66,.73],['thud',.69,.71]],
+ knight_deluge:[['snap',.67,.83],['splash',1.02,.86,.018],['earth',.84,1.12,.046]],
  knight_break:[['clang',.91,.72],['ice',.55,.69,.061],['earth',.77,1.13,.09]]
 });
 
@@ -20144,12 +20145,34 @@ function knightTick58(b,h,dt,clock,shake){
  }
  function lockEcho(){
    if(q.y>4.1)return launch73();
-   b.state='telegraph';enter('echo');cue('echo');
+   b.state='telegraph';enter('echo');f.diveCued=false;cue('echo');
    f.wait=(f.index===0?1.16:f.index===1?.82:1.15)*(hard?.88:1);
    f.width=f.index===2?4.8:3.38;
    f.to=knightLane58(b,p,q,43);
    f.from=p.clone().add(new A(3.2*Math.cos(b.yaw)*f.sign,2.1,-3.2*Math.sin(b.yaw)*f.sign));
    f.sign=-f.sign
+ }
+ // Resolve a landing first. On a chained hit the shockwave belongs to
+ // the old target, but the circle, double and clock must all use the new one.
+ function echoWarning(){
+   const k=seaClamp(f.age/f.wait),end=f.index===2;
+   const left=(f.wait-f.age)/speed,late=left<=.30;
+   const danger=q.y<=8.5&&knightRange58(q,f.to,f.to)<=f.width;
+   const u=seaEase((k-.52)/.48);
+   const peak=f.from.clone().lerp(f.to,.19*k);
+   peak.y+=1.8*Math.sin(k*Math.PI);
+   const ghost=fx.ghost;ghost.visible=true;
+   ghost.position.lerpVectors(peak,f.to,u*u);
+   ghost.scale.setScalar(1.16*seaEase(k*4));
+   ghost.rotation.set(1.43*u,b.yaw,.21*f.sign);
+   const time=calmFlight.matches?0:clock;
+   fx.disc.show(f.to,f.width,k,time,false,true,end);
+   fx.thread.show(ghost.position,f.to,.2,time,late);
+   // Give the same real-time warning on the quick second drop and the
+   // delayed finisher. Re-entering the circle must not retrigger the cue.
+   if(danger&&late&&!f.diveCued){cue('dive');f.diveCued=true}
+   const action=!danger?'範圍外':late?'即將落下':'離開落點';
+   mark('水滴分身 '+(f.index+1)+'/3'+(end?' · 重墜':'')+' · '+action,f.wait-f.age,danger)
  }
  fx.hide();b.timing=null;b.guard=false;f.slash+=dt;
  if(b.state==='stagger'&&f.mode!=='down')recoil();
@@ -20286,20 +20309,11 @@ function knightTick58(b,h,dt,clock,shake){
  }else if(f.mode==='echo'){
    const end=f.index===2,k=seaClamp(t/f.wait);
    if(!end||k<.56)turnTo(f.to,step*5.95);
-   const u=seaEase((k-.52)/.48);
-   const peak=f.from.clone().lerp(f.to,.19*k);
-   peak.y+=1.8*Math.sin(k*Math.PI);
-   const ghost=fx.ghost;ghost.visible=true;
-   ghost.position.lerpVectors(peak,f.to,u*u);
-   ghost.scale.setScalar(1.16*seaEase(k*4));
-   ghost.rotation.set(1.43*u,b.yaw,.21*f.sign);
-   fx.disc.show(f.to,f.width,k,clock);
-   fx.thread.show(ghost.position,f.to,.2,clock,k>.62);
    pose.cast=.53+.43*Math.sin(k*Math.PI);
-   if(k>=.52&&!f.fired){cue('dive');f.fired=true;b.state='attack'}
-   mark('水滴分身 '+(f.index+1)+'/3 · 離開落點',f.wait-t,knightRange58(q,f.to,f.to)<=f.width&&q.y<8.5);
+   if(k>=.52&&!f.fired){f.fired=true;b.state='attack'}
    if(k>=1){
-     cue('splash');slash(f.width,f.to);shake?.(.22);
+     cue(end?'deluge':'splash');slash(f.width,f.to);
+     if(!calmFlight.matches)shake?.(end?.22:.13);
      b.vfx.spawnShockwave(f.to.clone().setY(.18),0x8deaff,f.width);
      if(knightRange58(q,f.to,f.to)<=f.width)strike(f.to,end?27:18,8.5,false);
      if(f.mode==='echo'){
@@ -20314,6 +20328,7 @@ function knightTick58(b,h,dt,clock,shake){
  }
  function finish(){
    if(f.mode==='glide')glideWarning();
+   else if(f.mode==='echo')echoWarning();
    fx.cut(f.origin,f.radius,f.slash,f.side,f.angle);
    knightPose58(b,f,clock,dt,pose);
    const crossing=b.hairStep76;
