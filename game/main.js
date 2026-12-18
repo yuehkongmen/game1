@@ -9252,7 +9252,23 @@ if(this.mage){
    fx.spawnShockwave(f,0xffb434,p);
    this.gameWorld.applyExplosionImpulse(f,p,12)
  }
-}const contact=skillCross.swipe(l,f,p,t,s,c);if(contact.cancelled)return true;if(contact.potency)a={...a,power:a.power*contact.potency};let x=new Ei(l,f);return(y=this.onForm)==null||y.call(this,t,x,p),this.boss.asleep||this._impact(a,x,p,c,e),!0}_impact(t,e,n,i,s){var f;let r=new A,a=new A,l=p=>t.moon83?closestMoon83(t.moon83,p,a):(t.type==="thunder"&&e.distanceSq()>1e-6?e.closestPointToPoint(p,!0,a):a.copy(e.end),a.distanceTo(p)),c,h=this.boss.getNapeWorldPos();if(this.boss.canHitKnot(s.getPosition())&&l(h)<n+this.boss.knotRadius)c={part:"nape",point:h.clone()};else for(let p of this.boss.kinematicParts){r.copy(p.body.position);let x=p.mesh.userData.bossPart;if(x==="nape")continue;let m=p.body.shapes[0],g=l(r)-(m.radius||m.radiusTop||2);g<n&&(!c||g<c.dist)&&(c={dist:g,part:x,point:a.clone().lerp(r,.56)})}if(!c||(this.gameWorld.roaming75||t.moon83)&&wallTrace(this.gameWorld,e.start,c.point,.04))return;let d=(135+Math.min(i,t.type==="flame"?28:48)*11.5)*t.power,u=this.boss.takeDamage(d,c.part,c.point,t.stagger);return u.finalDamage>0&&((f=this.onFormHit)==null||f.call(this,t.type)),this.vfx.spawnHitBurst(c.point,t.tint,10,!1),t.type==="flame"?u.finalDamage>0&&this.sunContact(c.point,t.step,s.yaw,u):u.isCrit&&!u.riposte&&(this.vfx.spawnSlashArc(c.point,s.yaw+.65,-s.pitch,t.type,1.15),this.vfx.spawnLightningBurst(c.point,t.tint,5,6.5),this.onImpact(.89)),this.onDamagePopup(c.point,u.finalDamage,u.isCrit,u.label,u.riposte),!u.riposte&&this.onCameraShake(u.isCrit?.55:.2),c.part==="nape"&&!s.isGrounded&&(s.body.velocity.y=Math.max(s.body.velocity.y,10)),u.finalDamage>0}
+}const contact=skillCross.swipe(l,f,p,t,s,c);if(contact.cancelled)return true;if(contact.potency)a={...a,power:a.power*contact.potency};let x=new Ei(l,f);return(y=this.onForm)==null||y.call(this,t,x,p),this.boss.asleep||this._impact(a,x,p,c,e),!0}_impact(t,e,n,i,s){var f;let r=new A,a=new A,l=p=>t.moon83?closestMoon83(t.moon83,p,a):(t.type==="thunder"&&e.distanceSq()>1e-6?e.closestPointToPoint(p,!0,a):a.copy(e.end),a.distanceTo(p)),c,h=this.boss.getNapeWorldPos();
+ // Test the body part, not the interpolated spark position. A blocked limb
+ // must not hide an exposed target within the same sword sweep.
+ const sword=t.type==="water"||t.type==="flame";
+ const reachable=point=>!sword||!wallTrace(this.gameWorld,e.start,point,.04);
+ if(this.boss.canHitKnot(s.getPosition())&&l(h)<n+this.boss.knotRadius&&reachable(h)){
+   c={part:"nape",point:h.clone()}
+ }else for(const p of this.boss.kinematicParts){
+   const part=p.mesh.userData.bossPart;
+   if(part==="nape")continue;
+   r.copy(p.body.position);
+   const shape=p.body.shapes[0],dist=l(r)-(shape.radius||shape.radiusTop||2);
+   if(dist<n&&(!c||dist<c.dist)&&reachable(r)){
+     c={dist,part,point:a.clone().lerp(r,.56)}
+   }
+ }
+ if(!c||(this.gameWorld.roaming75||t.moon83)&&wallTrace(this.gameWorld,e.start,c.point,.04))return;let d=(135+Math.min(i,t.type==="flame"?28:48)*11.5)*t.power,u=this.boss.takeDamage(d,c.part,c.point,t.stagger);return u.finalDamage>0&&((f=this.onFormHit)==null||f.call(this,t.type)),this.vfx.spawnHitBurst(c.point,t.tint,10,!1),t.type==="flame"?u.finalDamage>0&&this.sunContact(c.point,t.step,s.yaw,u):u.isCrit&&!u.riposte&&(this.vfx.spawnSlashArc(c.point,s.yaw+.65,-s.pitch,t.type,1.15),this.vfx.spawnLightningBurst(c.point,t.tint,5,6.5),this.onImpact(.89)),this.onDamagePopup(c.point,u.finalDamage,u.isCrit,u.label,u.riposte),!u.riposte&&this.onCameraShake(u.isCrit?.55:.2),c.part==="nape"&&!s.isGrounded&&(s.body.velocity.y=Math.max(s.body.velocity.y,10)),u.finalDamage>0}
 sunContact(hit,step,yaw,result){
  const final=step===5,crit=result.isCrit,fx=this.vfx;
  // Replace the generic lightning-on-critical with a bloom and tangential cinders.
