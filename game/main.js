@@ -14528,6 +14528,52 @@ function createWeave(boss,hero,world,scene){
 }
 
 // Taipei streaming layer. Local easting/southing in metres from Shifu × Xinyi, +Z south.
+// Share the same loading screen across the arena, free exploration and travel.
+// Give the browser one paint opportunity before decoding or building meshes.
+function paintStreet102(){
+ return new Promise(resolve=>{
+   let finished=false;
+   const ready=()=>{if(!finished){finished=true;clearTimeout(timer);resolve()}};
+   const timer=setTimeout(ready,120);
+   requestAnimationFrame(()=>requestAnimationFrame(ready))
+ })
+}
+function streetWait102(panel,destination,cancel,retry){
+ const q=sel=>panel.querySelector(sel),title=q('strong'),info=q('small'),road=q('.streetDest'),bar=q('progress');
+ const back=q('.streetBack'),again=q('.streetRetry');
+ let live=true;
+ function close(){
+   if(!live)return;
+   live=false;
+   if(panel.open)panel.close();
+   panel.hidden=true;
+   back.onclick=again.onclick=panel.oncancel=null
+ }
+ function update(label,n=0,total=0){
+   if(!live||!again.hidden)return;
+   info.textContent=total?label+'　'+n+' / '+total:label;
+   if(total){bar.max=total;bar.value=n}
+   else bar.removeAttribute('value');
+ }
+ function fail(){
+   if(!live)return;
+   panel.classList.add('failed');
+   title.textContent='街區載入失敗';
+   info.textContent='請檢查網路連線後重試';
+   again.hidden=false;again.focus({preventScroll:true})
+ }
+ panel.classList.remove('failed');
+ road.textContent=destination;title.textContent='街區載入中';again.hidden=true;
+ update('正在讀取地圖');
+ back.onclick=()=>{close();cancel()};
+ again.onclick=()=>{close();retry()};
+ panel.oncancel=event=>{event.preventDefault();back.click()};
+ panel.hidden=false;
+ if(panel.showModal&&!panel.open)panel.showModal();
+ return {close,fail,update}
+}
+
+
 let cityFight=null,cityLayer=null,cityUI=null;
 const TPE=(()=>{
  const {sin,cos,PI,hypot,min,max,abs,floor,round,atan2,sqrt}=Math;
@@ -14618,14 +14664,21 @@ const TPE=(()=>{
    }
    return a.sort((a,b)=>a.mid-b.mid)
  }
- async function prime(x,z,range=440){
+ async function loadPacks102(ids,progress){
+   const list=[...ids];
+   let done=0;
+   const tick=()=>progress?.('載入街區建築',done,list.length);
+   tick();
+   await Promise.all(list.map(async i=>{await fetchPack(i);done++;tick()}))
+ }
+ async function prime(x,z,range,progress){
     const ids=new Set();
     for(const {k} of local(x,z,range)){let row=db.packs[k];if(row)ids.add(row[0])}
-    await Promise.all([...ids].map(fetchPack))
+    await loadPacks102(ids,progress)
  }
- async function allBlocks75(){
+ async function allBlocks75(progress){
    await ready();
-   await Promise.all(db.sizes.map((_,i)=>fetchPack(i)))
+   await loadPacks102(db.sizes.keys(),progress)
  }
  function trim(needed){
     if(nightLoad75||cache.size<=6)return;
@@ -16723,7 +16776,7 @@ function cityProp(type, seed, {box, quad}) {
     const panel=$('pane'),loader=$('wait'),chart=$('chart'),keys=new Set(),stick=$('stick'),boost=$('boost');
     const state={x:0,z:0,y:0,yaw:0,pitch:0,dx:0,dz:0,district:''};
     let pointer=null,pan=null,mx=0,my=0,rush=false,timeout,coord,epoch=0,checkpoint=null,oldCam,clock=0,lastStamp=0,speed=0;
-    let born=false,focus=null;
+    let born=false,focus=null,waiting102=null;
     const show=()=>ne==='explore'&&loader.hidden;
     const clear=()=>{
       keys.clear();pointer=null;pan=null;mx=my=0;stick.firstChild.style.transform='';state.dx=state.dz=0;speed=0;
@@ -16811,14 +16864,17 @@ function cityProp(type, seed, {box, quad}) {
     },true);
     addEventListener('keyup',e=>{if(ne==='explore')keys.delete(e.code)},true);
     function unload(){
-      ++epoch;clear();hud.hidden=true;panel.hidden=true;hud.classList.remove('film');
+      ++epoch;waiting102?.close();waiting102=null;clear();hud.hidden=true;panel.hidden=true;hud.classList.remove('film');
       cityLayer?.dispose();cityLayer=null;
       if(oldCam){Me.far=oldCam.far;Me.near=oldCam.near;Me.fov=oldCam.fov;Me.updateProjectionMatrix();oldCam=null}
       born=false;freshScene=false
     }
     function leave(){unload();Pm();rd('maps')}
     $('return').onclick=leave;
-    $('cancel').onclick=()=>{if(!born)leave();else{epoch++;loader.hidden=true}};
+    function cancelTravel102(){
+      if(!born)leave();
+      else{epoch++;waiting102=null;clear()}
+    }
     function setupScene(){
        buildIfNeeded(battleHero());freshScene=false;
        oldCam={far:Me.far,near:Me.near,fov:Me.fov};Me.far=1900;Me.near=.18;Me.fov=62;Me.updateProjectionMatrix();
@@ -16835,23 +16891,26 @@ function cityProp(type, seed, {box, quad}) {
        cityLayer=makeLayer(xi,null);born=true;
     }
     async function travel(to){
-       const key=++epoch;clear();panel.hidden=true;loader.hidden=false;
-       loader.querySelector('small').textContent=to?'前往 '+to.name:'正在展開台北市街圖…';
+       const key=++epoch;clear();panel.hidden=true;
+       waiting102?.close();
+       const view=waiting102=streetWait102(loader,to?.name||'台北夜行',cancelTravel102,()=>travel(to));
        try{
+         await paintStreet102();if(key!==epoch)return;
          await ready();if(key!==epoch)return;
-         let target=to||route[0];
-         await prime(target.x,target.z,Ue||id?600:860);
+         const target=to||route[0];
+         await prime(target.x,target.z,Ue||id?600:860,view.update);
          if(key!==epoch)return;
+         view.update('正在建立街景');
+         await paintStreet102();if(key!==epoch)return;
          if(!born)setupScene();
          cityLayer.load(target.x,target.z,true);focus=target;
          Object.assign(state,{x:target.x,z:target.z,y:target.y,yaw:target.yaw,pitch:target.pitch,dx:0,dz:0});
          const base=hill(state.x,state.z);
          state.y=max(0,state.y,cityLayer.test(state.x,state.z,base+state.y)+.45-base);
-         loader.hidden=true;stats();ja.getDelta();clock=0;lastStamp=0;
+         stats();view.close();waiting102=null;ja.getDelta();clock=0;lastStamp=0;
          if(to)warn(to.name)
        }catch(err){
-         console.error('台北市探索',err);
-         if(key===epoch)loader.querySelector('small').textContent='街區載入失敗，請返回後再試。'+err.message.slice(0,60)
+         if(key===epoch){console.warn('台北市探索',err);view.fail()}
        }
     }
     function start(to){
@@ -16886,15 +16945,16 @@ function cityProp(type, seed, {box, quad}) {
           match.name=n+'・'+nearest.name;
           if(match.label===n&&nearest.name.length<=10)match.label=nearest.name
         }
-        const k=++epoch;loader.hidden=false;loader.querySelector('small').textContent='正在準備 '+n+' 的霧門…';
-        try{await prepareNight75()}catch{if(k===epoch){loader.hidden=true;warn('街景下載中斷，請重試')}return}
-        if(k!==epoch)return
-       }else{
-         const k=++epoch;loader.hidden=false;
-         try{await prepareNight75()}catch{if(k===epoch){loader.hidden=true;warn('街景下載中斷，請重試')}return}
-         if(k!==epoch)return;
-         match={x:0,z:0,label:'夜城',name:n}
-       }
+       }else match={x:0,z:0,label:'夜城',name:n};
+       const k=++epoch;
+       clear();
+       const view=waiting102=streetWait102(loader,match.label||n,cancelTravel102,()=>$('battle').click());
+       await paintStreet102();if(k!==epoch)return;
+       try{await prepareNight75(view.update)}
+       catch{if(k===epoch)view.fail();return}
+       if(k!==epoch)return;
+       view.update('正在準備戰場');
+       await paintStreet102();if(k!==epoch)return;
        match.wide=true;
        checkpoint={x,z,y,yaw,pitch,name:$('location').textContent||n};unload();cityFight=match;
        for(let e of document.querySelectorAll('.tpe-back'))e.hidden=false;
@@ -17138,28 +17198,66 @@ function battleHero(){
 }
 // The data packs are shared across retries. Only nearby geometry and
 // collision proxies are built. A failed request can be retried independently.
-let nightLoad75=null;
-async function prepareNight75(){
+let nightLoad75=null,streetObserver102=null,streetCount102=null;
+async function prepareNight75(onProgress){
  if(vi!=='taipei')return;
- await (nightLoad75??=TPE.allBlocks75().catch(err=>{nightLoad75=null;throw err}))
+ if(onProgress){
+   streetObserver102=onProgress;
+   if(streetCount102)onProgress(...streetCount102)
+ }
+ try{
+   await (nightLoad75??=TPE.allBlocks75((...progress)=>{
+     streetCount102=progress;
+     streetObserver102?.(...progress)
+   }).catch(err=>{
+     nightLoad75=null;streetCount102=null;throw err
+   }))
+ }finally{
+   if(streetObserver102===onProgress)streetObserver102=null
+ }
+}
+function streetStatus102(stage){
+ const label=document.getElementById('challenge-details');
+ if(stage){
+   if(!label.dataset.street102)label.dataset.original=label.textContent;
+   label.dataset.street102=stage;
+   label.textContent=stage==='busy'?'夜城　街區載入中':stage==='build'?'夜城　正在建立街景':'街區載入失敗，出戰時重試'
+ }else if(label.dataset.street102){
+   label.textContent=label.dataset.original;
+   delete label.dataset.original;delete label.dataset.street102
+ }
 }
 function chooseBattle75(){
  if(vi==='taipei')cityFight??={x:0,z:0,name:'夜城',label:'夜城',wide:true};
  else cityFight=null
 }
 async function startNight75(first){
+ const panel=document.getElementById('night-wait102');
+ if(!panel.hidden||vi!=='taipei')return;
  const request=++prepRequest,old=ne;
- const title=document.getElementById('challenge-details');
- const selected=title.textContent;
- if(old==='title')title.textContent='雨幕降臨　／　正在載入街區…';
- try{await prepareNight75()}
- catch(err){
-   if(request===prepRequest&&old==='title')title.textContent='街區載入中斷，請按出戰重試';
-   return
+ const current=()=>request===prepRequest&&vi==='taipei'&&old===ne&&(old!=='title'||Kn.dataset.screen==='confirm');
+ if(old==='title'&&current()&&cityFight&&preparedScene===mn&&matchesArena(battleHero())){
+   streetStatus102();uA(first);return
  }
- if(request!==prepRequest||vi!=='taipei'||old!==ne||old==='title'&&Kn.dataset.screen!=='confirm')return;
- if(old==='title')title.textContent=selected;
- chooseBattle75();uA(first)
+ const view=streetWait102(panel,cityFight?.label||'夜城',()=>{
+   if(request===prepRequest){++prepRequest;streetStatus102()}
+ },()=>startNight75(first));
+ await paintStreet102();
+ if(!current()){view.close();return}
+ try{await prepareNight75(view.update)}
+ catch{
+   if(!current()){view.close();return}
+   streetStatus102('error');view.fail();return
+ }
+ if(!current()){view.close();return}
+ view.update('正在準備戰場');
+ await paintStreet102();
+ if(!current()){view.close();return}
+ streetStatus102();
+ chooseBattle75();
+ try{buildIfNeeded(battleHero())}
+ catch(err){console.warn('夜城戰場',err);view.fail();return}
+ view.close();uA(first)
 }
 function matchesArena(hero){
  return freshScene&&pc===vi&&(vi!=='taipei'||xi.match75===cityFight)&&Z?.heroType===hero&&Z.mesh.userData.outfit===(zl(hero)?"neon":"legend")
@@ -17167,11 +17265,24 @@ function matchesArena(hero){
 function buildIfNeeded(hero){if(!matchesArena(hero))yc(hero,vi)}
 function readyArena(){
  const request=++prepRequest;
- requestAnimationFrame(()=>requestAnimationFrame(async()=>{
+ if(vi==='taipei')streetStatus102('busy');
+ paintStreet102().then(async()=>{
   if(!Lr||request!==prepRequest||ne!=="title"||Kn.dataset.screen!=="confirm")return;
-  try{await prepareNight75()}catch{return}
+  try{await prepareNight75()}catch{
+    if(request===prepRequest&&ne==='title'&&Kn.dataset.screen==='confirm')streetStatus102('error');
+    return
+  }
   if(request!==prepRequest||ne!=="title"||Kn.dataset.screen!=="confirm")return;
-  chooseBattle75();buildIfNeeded(battleHero());
+  if(vi==='taipei'){
+    streetStatus102('build');await paintStreet102();
+    if(request!==prepRequest||ne!=='title'||Kn.dataset.screen!=='confirm')return
+  }
+  try{chooseBattle75();buildIfNeeded(battleHero())}
+  catch(err){
+    if(vi!=='taipei')throw err;
+    console.warn('夜城預載',err);streetStatus102('error');return
+  }
+  streetStatus102();
   if(preparedScene===mn)return;
   const scene=mn;
   requestAnimationFrame(()=>{
@@ -17185,7 +17296,7 @@ function readyArena(){
     vn.render();preparedScene=mn
    }finally{Gn.localClippingEnabled=wasClipping;Me.position.copy(old);Me.quaternion.copy(look);Me.fov=field;Me.updateProjectionMatrix();ja.getDelta()}
   })
- }))
+ })
 }
 // Bind the actual attack meshes and buffers off-screen. Their shaders can
 // differ after a room switch because fog and light counts are part of the key.
@@ -17549,6 +17660,7 @@ function trialVolley(b,l,index,vel,delay){
 }
 
 function ad(){
+ streetStatus102();
  const map=vi==="taipei"?"夜城":"無限城";
  const hero=Kn.dataset.hero==="pika"?"皮卡丘":Kn.dataset.hero==="mage"?"發福莉蓮":"調查兵團精銳";
  document.getElementById("challenge-details").textContent=map+"　／　"+hero;
@@ -24132,8 +24244,13 @@ if(yt.hardTrial)t.textContent+="  ·  死鬥";if(battleWeave?.active){const reca
 }
 function vs(){
  hideCastTimers();
- Wt==null||(ne==="paused"||ne==="playing"?Wt.cancelControl():Wt.interrupt()),Ju=!1,nd=!1,Ga.length=0;for(let o of Object.keys(Pr))delete Pr[o];Vn&&Vn.reset(),Z&&(Z.keys={},Z.pikaJumpQueued=Z.pikaJumpDown=false,Z.defense.pendingDodge=null,Z.defense.ward=!1,Z.defense.shell&&(Z.defense.shell.visible=!1),Z.mouseRight=!1,Z.touchMove.x=0,Z.touchMove.y=0,Z.releaseHook(0),Z.releaseHook(1))}document.addEventListener("pointerlockchange",()=>{document.pointerLockElement!==bi&&ne==="playing"&&hd()});document.addEventListener("visibilitychange",()=>{if(document.hidden){ut.mix58?.stop();hd()}});Ue&&(window.addEventListener("orientationchange",vs),window.addEventListener("pagehide",vs),Vn=new Hu(yi,{playing:()=>ne==="playing"&&!!Z&&!yt.clash,item:o=>Z.defense.action(o!=="counter-key",o==="mana-key"),slot:(o,t,e)=>{t?Ir(o):e?Wt.cancelInput(o,"slot"):Wt.inputUp(o)},move:(o,t)=>{Z&&(Z.touchMove.x=ne==="playing"?o:0,Z.touchMove.y=ne==="playing"?t:0)},look:(o,t)=>{ne!=="playing"||!Z||Z.focusPart>=0||(Z.yaw-=o,Z.pitch=It.clamp(Z.pitch-t,-1.15,1.25))},attack:(o,cancel)=>{if(ne!=="playing"||!Z){Ju=false;return}Ju=o;if(Je()){if(o)Ir(0,"touch-attack");else if(cancel)Wt.cancelInput(0,"touch-attack");else Wt.inputUp(0,"touch-attack")}else if(o)Wt.fire(Z,Me)},jump:(o,t)=>{if(Z?.heroType==="pika"&&ne==="playing"&&o&&!t)Z.pikaJumpQueued=true;Wv("Space",o,t)},hook:(o,t,e)=>{var n,i;if(Z){if(Je()){e?Wt.cancelInput(1,"hook"+o):t&&ne==="playing"?Ir(1,"hook"+o):!t&&ne==="playing"&&Wt.inputUp(1,"hook"+o);return}t&&ne==="playing"?Z.shootHook(o,Me)||ut.playBeep(300):Z.releaseHook(o)}},evade:()=>{ne==="playing"&&Z.defense.dodge()},shift:(o,t)=>Wv("touchUtility",o,t),pause:()=>hd(),view:()=>{ne==="playing"&&zs(`\u{1F3A5} ${Z.cycleView()}`)},fullscreen:()=>_v()}));window.addEventListener("blur",()=>{ud=!1,vs(),ut.setGasJet(!1)});var ud=!1,bm=0,wm=0;if(!Ue)for(let[o,t,e]of[["counter-key",!1,!1],["health-key",!0,!1],["mana-key",!0,!0]])document.getElementById(o).addEventListener("pointerdown",n=>{n.stopPropagation(),n.preventDefault(),ne==="playing"&&!yt.clash&&Z.defense.action(t,e)});window.addEventListener("keydown",o=>{var e;if(ne==="gate"){o.code!=="Tab"&&(o.preventDefault(),Wa.key(o));return}if(ne==="playing"&&(yt!=null&&yt.clash)&&!["KeyP","Escape"].includes(o.code)){o.preventDefault(),!o.repeat&&o.code==="Space"&&$h(yt);return}if(ne==="arrival"){["Space","Escape","Enter","NumpadEnter"].includes(o.code)&&(o.preventDefault(),o.repeat||(o.code!=="Escape"&&((e=document.activeElement)==null?void 0:e.id)==="arrival-sound"?ho.toggle():ho.stop()));return}if(en.dialogue.isOpen){["Space","Enter","NumpadEnter","KeyZ","KeyE","KeyF"].includes(o.code)?(o.preventDefault(),o.repeat||en.dialogue.advance()):o.code==="Escape"?en.dialogue.finish():o.code==="Tab"&&o.preventDefault();return}if(ne==="playing"&&(o.code==="Tab"||o.code==="KeyT")){o.preventDefault(),o.repeat||Im(o.code==="KeyT");return}if(o.code==="KeyP"||o.code==="Escape"&&document.pointerLockElement!==bi){if(ne==="playing"){hd();return}else if(ne==="paused"){ly();return}}if(ne!=="playing")return;if(["KeyF","KeyG","KeyB"].includes(o.code)){o.preventDefault(),o.repeat||Z.defense.action(o.code!=="KeyF",o.code==="KeyB");return}if(o.code==="CapsLock"){o.preventDefault(),o.repeat||(Je()?Z.keys.CapsLock=!0:Z.defense.action(!1));return}if(o.code==="KeyX"&&(o.ctrlKey||o.metaKey||o.altKey))return;if((o.code==="ShiftLeft"||o.code==="ShiftRight")&&!o.ctrlKey&&!o.metaKey&&!o.altKey){o.preventDefault(),o.repeat||Z.defense.dodge();return}if(o.code==="Space"&&Z.heroType==="pika"&&!o.repeat)Z.pikaJumpQueued=true;
- Z.keys[o.code]=!0;let t=/^(?:Digit|Numpad)([1-5])$/.exec(o.code);if(t&&!o.repeat&&!o.altKey&&!o.ctrlKey&&!o.metaKey&&Ir(Number(t[1])-1,o.code),o.code==="KeyV"&&!o.repeat&&zs(`\u{1F3A5} ${Z.cycleView()}`),o.code==="KeyR"&&!o.repeat&&(xi.resetDynamics(Qi),zs(pc==="taipei"?"\u{1F3D9}\uFE0F \u57CE\u5E02\u5DF2\u91CD\u7F6E\uFF1A\u6A5F\u8ECA\u548C\u8A08\u7A0B\u8ECA\u56DE\u5230\u539F\u4F4D":"\u{1F3E1} \u7121\u9650\u57CE\u5DF2\u91CD\u7F6E")),o.code==="KeyH"&&!o.repeat&&(yi.classList.toggle("help-hidden"),zs(yi.classList.contains("help-hidden")?"\u8AAA\u660E\u5DF2\u96B1\u85CF\uFF08H \u518D\u6B21\u986F\u793A\uFF09":"\u8AAA\u660E\u5DF2\u986F\u793A")),(o.code==="KeyQ"||o.code==="KeyE")&&!o.repeat&&Je()?Ir(1,o.code):(o.code==="KeyQ"&&!o.repeat&&Z.shootHook(0,Me),o.code==="KeyE"&&!o.repeat&&Z.shootHook(1,Me)),o.code==="KeyM"){if(o.repeat)return;ut.setMuted(!ut.muted),zs(ut.muted?"\u{1F507} \u97F3\u6548\u5DF2\u975C\u97F3":"\u{1F50A} \u97F3\u6548\u5DF2\u958B\u555F")}});window.addEventListener("keyup",o=>{if(!Z)return;let t=/^(?:Digit|Numpad)([1-5])$/.exec(o.code);t&&Wt.inputUp(Number(t[1])-1,o.code),Je()&&(o.code==="KeyQ"||o.code==="KeyE")&&Wt.inputUp(1,o.code),Z.keys[o.code]=!1,o.code==="KeyQ"&&Z.releaseHook(0),o.code==="KeyE"&&Z.releaseHook(1)});var Mm=["\u8173\u8E1D","\u80F8\u53E3","\u547D\u7D50","\u773C\u93E1"],hy=document.querySelector("#aimkey"),ed=document.querySelector("#parts"),fA=document.querySelector("#locks"),ju=document.querySelector("#lockring");for(let o of[hy,ed])o.onpointerdown=t=>{t.preventDefault(),t.stopPropagation(),ne==="playing"&&!yt.clash&&Im(o===ed)};document.querySelector("#contest").onpointerdown=o=>{o.preventDefault(),o.stopPropagation(),ne==="playing"&&$h(yt)};function Im(o){en.bossAsleep||yt.isDead||Z.isDead||(o?(Z.autoFocus=!1,Z.focusPart=(Z.focusPart+1)%4):(Z.autoFocus=Z.focusPart<0,Z.focusPart=Z.autoFocus?Z.autoPart():-1),zs(Z.focusPart<0?"\u81EA\u7531\u8996\u89D2":Z.autoFocus?(yt.doom?"已鎖定末日柏起司":"已鎖定針織巨人"):"\u9396\u5B9A "+Mm[Z.focusPart]))}window.addEventListener("mousemove",o=>{if((Z==null?void 0:Z.focusPart)>=0||ne!=="playing")return;let t=.0022;if(document.pointerLockElement===bi)Z.yaw-=o.movementX*t,Z.pitch=It.clamp(Z.pitch-o.movementY*t,-1.15,1.25);else if(ud){let e=o.clientX-bm,n=o.clientY-wm;bm=o.clientX,wm=o.clientY,Z.yaw-=e*.0045,Z.pitch=It.clamp(Z.pitch-n*.0045,-1.15,1.25)}});window.addEventListener("mousedown",o=>{if(ne==="playing"&&o.target===bi){if(yt.clash){o.button===0&&$h(yt);return}if(o.button===1){o.preventDefault(),Im(!1);return}if(document.pointerLockElement!==bi&&bc(),o.button===0)Je()?Ir(0,"mouse-left"):Wt.fire(Z,Me),nd=!0,ud=!0,bm=o.clientX,wm=o.clientY;else if(o.button===2){if(Je()){Ir(1,"mouse");return}Z.mouseRight=!0,Z.shootHook(1,Me)}}});window.addEventListener("mouseup",o=>{ud=!1,o.button===0&&(nd=!1,Wt?.mage&&Wt.inputUp(0,"mouse-left")),Z&&o.button===2&&(Je()&&Wt.inputUp(1,"mouse"),Z.mouseRight=!1,Z.releaseHook(1))});window.addEventListener("contextmenu",o=>o.preventDefault());window.addEventListener("resize",()=>{if(Me.aspect=window.innerWidth/window.innerHeight,Me.updateProjectionMatrix(),Gn){let o=ts;Am(),_m(It.clamp(o,Ku,Ns))}Gn.setSize(window.innerWidth,window.innerHeight),vn&&vn.setSize(bi.width,bi.height)});function writeHUD100(el,value){if(el.textContent!==String(value))el.textContent=value}
+ Wt==null||(ne==="paused"||ne==="playing"?Wt.cancelControl():Wt.interrupt()),Ju=!1,nd=!1,Ga.length=0;for(let o of Object.keys(Pr))delete Pr[o];Vn&&Vn.reset(),Z&&(Z.keys={},Z.pikaJumpQueued=Z.pikaJumpDown=false,Z.defense.pendingDodge=null,Z.defense.ward=!1,Z.defense.shell&&(Z.defense.shell.visible=!1),Z.mouseRight=!1,Z.touchMove.x=0,Z.touchMove.y=0,Z.releaseHook(0),Z.releaseHook(1))}document.addEventListener("pointerlockchange",()=>{document.pointerLockElement!==bi&&ne==="playing"&&hd()});document.addEventListener("visibilitychange",()=>{if(document.hidden){ut.mix58?.stop();hd()}});Ue&&(window.addEventListener("orientationchange",vs),window.addEventListener("pagehide",vs),Vn=new Hu(yi,{playing:()=>ne==="playing"&&!!Z&&!yt.clash,item:o=>Z.defense.action(o!=="counter-key",o==="mana-key"),slot:(o,t,e)=>{t?Ir(o):e?Wt.cancelInput(o,"slot"):Wt.inputUp(o)},move:(o,t)=>{Z&&(Z.touchMove.x=ne==="playing"?o:0,Z.touchMove.y=ne==="playing"?t:0)},look:(o,t)=>{ne!=="playing"||!Z||Z.focusPart>=0||(Z.yaw-=o,Z.pitch=It.clamp(Z.pitch-t,-1.15,1.25))},attack:(o,cancel)=>{if(ne!=="playing"||!Z){Ju=false;return}Ju=o;if(Je()){if(o)Ir(0,"touch-attack");else if(cancel)Wt.cancelInput(0,"touch-attack");else Wt.inputUp(0,"touch-attack")}else if(o)Wt.fire(Z,Me)},jump:(o,t)=>{if(Z?.heroType==="pika"&&ne==="playing"&&o&&!t)Z.pikaJumpQueued=true;Wv("Space",o,t)},hook:(o,t,e)=>{var n,i;if(Z){if(Je()){e?Wt.cancelInput(1,"hook"+o):t&&ne==="playing"?Ir(1,"hook"+o):!t&&ne==="playing"&&Wt.inputUp(1,"hook"+o);return}t&&ne==="playing"?Z.shootHook(o,Me)||ut.playBeep(300):Z.releaseHook(o)}},evade:()=>{ne==="playing"&&Z.defense.dodge()},shift:(o,t)=>Wv("touchUtility",o,t),pause:()=>hd(),view:()=>{ne==="playing"&&zs(`\u{1F3A5} ${Z.cycleView()}`)},fullscreen:()=>_v()}));window.addEventListener("blur",()=>{ud=!1,vs(),ut.setGasJet(!1)});var ud=!1,bm=0,wm=0;if(!Ue)for(let[o,t,e]of[["counter-key",!1,!1],["health-key",!0,!1],["mana-key",!0,!0]])document.getElementById(o).addEventListener("pointerdown",n=>{n.stopPropagation(),n.preventDefault(),ne==="playing"&&!yt.clash&&Z.defense.action(t,e)});window.addEventListener("keydown",o=>{var e;if(ne==="gate"){o.code!=="Tab"&&(o.preventDefault(),Wa.key(o));return}if(ne==="playing"&&(yt!=null&&yt.clash)&&!["KeyP","Escape"].includes(o.code)){o.preventDefault(),!o.repeat&&o.code==="Space"&&$h(yt);return}if(ne==="arrival"){["Space","Escape","Enter","NumpadEnter"].includes(o.code)&&(o.preventDefault(),o.repeat||(o.code!=="Escape"&&((e=document.activeElement)==null?void 0:e.id)==="arrival-sound"?ho.toggle():ho.stop()));return}if(en.dialogue.isOpen){["Space","Enter","NumpadEnter","KeyZ","KeyE","KeyF"].includes(o.code)?(o.preventDefault(),o.repeat||en.dialogue.advance()):o.code==="Escape"?en.dialogue.finish():o.code==="Tab"&&o.preventDefault();return}if(ne==="playing"&&(o.code==="Tab"||o.code==="KeyT"||o.code==="KeyL")){
+ if(o.altKey||o.metaKey||o.ctrlKey)return;
+ o.preventDefault();
+ if(!o.repeat)Im(o.code==="KeyT"||o.code==="Tab"&&Z.focusPart>=0);
+ return
+}if(o.code==="KeyP"||o.code==="Escape"&&document.pointerLockElement!==bi){if(ne==="playing"){hd();return}else if(ne==="paused"){ly();return}}if(ne!=="playing")return;if(["KeyF","KeyG","KeyB"].includes(o.code)){o.preventDefault(),o.repeat||Z.defense.action(o.code!=="KeyF",o.code==="KeyB");return}if(o.code==="CapsLock"){o.preventDefault(),o.repeat||(Je()?Z.keys.CapsLock=!0:Z.defense.action(!1));return}if(o.code==="KeyX"&&(o.ctrlKey||o.metaKey||o.altKey))return;if((o.code==="ShiftLeft"||o.code==="ShiftRight")&&!o.ctrlKey&&!o.metaKey&&!o.altKey){o.preventDefault(),o.repeat||Z.defense.dodge();return}if(o.code==="Space"&&Z.heroType==="pika"&&!o.repeat)Z.pikaJumpQueued=true;
+ Z.keys[o.code]=!0;let t=/^(?:Digit|Numpad)([1-5])$/.exec(o.code);if(t&&!o.repeat&&!o.altKey&&!o.ctrlKey&&!o.metaKey&&Ir(Number(t[1])-1,o.code),o.code==="KeyV"&&!o.repeat&&zs(`\u{1F3A5} ${Z.cycleView()}`),o.code==="KeyR"&&!o.repeat&&(xi.resetDynamics(Qi),zs(pc==="taipei"?"\u{1F3D9}\uFE0F \u57CE\u5E02\u5DF2\u91CD\u7F6E\uFF1A\u6A5F\u8ECA\u548C\u8A08\u7A0B\u8ECA\u56DE\u5230\u539F\u4F4D":"\u{1F3E1} \u7121\u9650\u57CE\u5DF2\u91CD\u7F6E")),o.code==="KeyH"&&!o.repeat&&(yi.classList.toggle("help-hidden"),zs(yi.classList.contains("help-hidden")?"\u8AAA\u660E\u5DF2\u96B1\u85CF\uFF08H \u518D\u6B21\u986F\u793A\uFF09":"\u8AAA\u660E\u5DF2\u986F\u793A")),(o.code==="KeyQ"||o.code==="KeyE")&&!o.repeat&&Je()?Ir(1,o.code):(o.code==="KeyQ"&&!o.repeat&&Z.shootHook(0,Me),o.code==="KeyE"&&!o.repeat&&Z.shootHook(1,Me)),o.code==="KeyM"){if(o.repeat)return;ut.setMuted(!ut.muted),zs(ut.muted?"\u{1F507} \u97F3\u6548\u5DF2\u975C\u97F3":"\u{1F50A} \u97F3\u6548\u5DF2\u958B\u555F")}});window.addEventListener("keyup",o=>{if(!Z)return;let t=/^(?:Digit|Numpad)([1-5])$/.exec(o.code);t&&Wt.inputUp(Number(t[1])-1,o.code),Je()&&(o.code==="KeyQ"||o.code==="KeyE")&&Wt.inputUp(1,o.code),Z.keys[o.code]=!1,o.code==="KeyQ"&&Z.releaseHook(0),o.code==="KeyE"&&Z.releaseHook(1)});var Mm=["\u8173\u8E1D","\u80F8\u53E3","\u547D\u7D50","\u773C\u93E1"],hy=document.querySelector("#aimkey"),ed=document.querySelector("#parts"),fA=document.querySelector("#locks"),ju=document.querySelector("#lockring");for(let o of[hy,ed])o.onpointerdown=t=>{t.preventDefault(),t.stopPropagation(),ne==="playing"&&!yt.clash&&Im(o===ed)};document.querySelector("#contest").onpointerdown=o=>{o.preventDefault(),o.stopPropagation(),ne==="playing"&&$h(yt)};function Im(o){en.bossAsleep||yt.isDead||Z.isDead||(o?(Z.autoFocus=!1,Z.focusPart=(Z.focusPart+1)%Mm.length):(Z.autoFocus=Z.focusPart<0,Z.focusPart=Z.autoFocus?Z.autoPart():-1),zs(Z.focusPart<0?"\u81EA\u7531\u8996\u89D2":Z.autoFocus?(yt.doom?"已鎖定末日柏起司":"已鎖定針織巨人"):"\u9396\u5B9A "+Mm[Z.focusPart]))}window.addEventListener("mousemove",o=>{if((Z==null?void 0:Z.focusPart)>=0||ne!=="playing")return;let t=.0022;if(document.pointerLockElement===bi)Z.yaw-=o.movementX*t,Z.pitch=It.clamp(Z.pitch-o.movementY*t,-1.15,1.25);else if(ud){let e=o.clientX-bm,n=o.clientY-wm;bm=o.clientX,wm=o.clientY,Z.yaw-=e*.0045,Z.pitch=It.clamp(Z.pitch-n*.0045,-1.15,1.25)}});window.addEventListener("mousedown",o=>{if(ne==="playing"&&o.target===bi){if(yt.clash){o.button===0&&$h(yt);return}if(o.button===1){o.preventDefault(),Im(!1);return}if(document.pointerLockElement!==bi&&bc(),o.button===0)Je()?Ir(0,"mouse-left"):Wt.fire(Z,Me),nd=!0,ud=!0,bm=o.clientX,wm=o.clientY;else if(o.button===2){if(Je()){Ir(1,"mouse");return}Z.mouseRight=!0,Z.shootHook(1,Me)}}});window.addEventListener("mouseup",o=>{ud=!1,o.button===0&&(nd=!1,Wt?.mage&&Wt.inputUp(0,"mouse-left")),Z&&o.button===2&&(Je()&&Wt.inputUp(1,"mouse"),Z.mouseRight=!1,Z.releaseHook(1))});window.addEventListener("contextmenu",o=>o.preventDefault());window.addEventListener("resize",()=>{if(Me.aspect=window.innerWidth/window.innerHeight,Me.updateProjectionMatrix(),Gn){let o=ts;Am(),_m(It.clamp(o,Ku,Ns))}Gn.setSize(window.innerWidth,window.innerHeight),vn&&vn.setSize(bi.width,bi.height)});function writeHUD100(el,value){if(el.textContent!==String(value))el.textContent=value}
 function uy(o){var w,T;let t=Z.focusPart>=0&&!yt.inRing76&&!en.bossAsleep&&!yt.isDead&&!yt.clash&&ne==="playing";if(fA.hidden=!Ue||en.bossAsleep||yt.isDead||!!yt.clash||ne!=="playing",writeHUD100(hy,t?"\u89E3\u9664\u9396\u5B9A":"\u9396\u5B9A\u9B54\u738B"),ed.hidden=!t,ju.hidden=!t,t){writeHUD100(ed,Mm[Z.focusPart]+" \u21BB");let E=Z.focusPoint().project(Me);ju.hidden=E.z>1||E.z<-1||Math.abs(E.x)>1||Math.abs(E.y)>1,ju.style.left=50+E.x*50+"%",ju.style.top=50-E.y*50+"%"}jv(),Y5.hidden=en.bossAsleep,writeHUD100(G5,`${Math.ceil(yt.hp)} / ${yt.maxHp}`),staggerMeter(yt),yt.phase===2&&gm===1&&(gm=2,$u.textContent="\u9752\u9CE5\u5C0F\u5049\u5DE8\u4EBA",$u.classList.add("phase2"),Zv.classList.add("rage"),zs("\u9752\u7FFC\u5C55\u958B \xB7 \u9583\u904E\u4FEF\u885D\u5F8C\u53CD\u64CA\uFF01"));let e=yt.phase===3?"腰後星芒命結":yt.phase===2?"\u5C3E\u7FBD\u4E4B\u9593\u7684\u547D\u7D50":"\u7E54\u8863\u5F8C\u65B9\u7684\u547D\u7D50";yt.state==="stagger"&&!Zu?(Z.autoFocus&&(Z.focusPart=Z.autoPart()),Zu=!0,yt.doom?zs("破勢！趁他跪地追擊"):yt.phase!==3&&zs((Je()?"\u8DEA\u5730\uFF01\u5347\u7A7A\u7784\u6E96":"\u8DEA\u5730\uFF01\u7528\u9264\u7D22\u98DB\u5411")+e+"\uFF01")):yt.state!=="stagger"&&(Zu=!1);let n=Z.defense,i=[],hint=battleWeave.notice();yt.state==="stagger"?i.push(yt.doom?"破勢　追擊 "+yt.stateTimer.toFixed(1)+" s":knightBroken(yt)?openingAdvice(yt):"\u8DEA\u5730 \xB7 \u7E5E\u80CC\u653B\u64CA"+e+" "+yt.stateTimer.toFixed(1)+" s"):yt.intent.note&&i.push(yt.intent.note),hint&&(!i.length||battleWeave.locked||battleWeave.seeking)&&i.push(hint),!i.length&&!en.bossAsleep&&i.push(yt.doom?.call99?"":yt.doom?(yt.canHitKnot()?"背後命結　×2.5":yt.open?"":"看準劍光瞬防"):yt.canHitKnot()?"\u7784\u6E96\u7C89\u7D2B\u5149\u8292 \xB7 \u547D\u7D50 \xD72.5":"\u7E5E\u80CC\u653B\u64CA\u547D\u7D50 \xB7 \u8DEA\u5730\u50B7\u5BB3\u66F4\u9AD8"),!yt.counter&&yt.open>0&&(!yt.doom||!yt.intent.note)&&i.push("\u6536\u62DB\u7834\u7DBB \xD71.35\u3000"+yt.open.toFixed(1)+" s"),yt.yarnBombs.length&&i.push("\u6BDB\u7DDA\u5F48 "+Math.max(0,yt.yarnBombs[0].fuse-yt.yarnBombs[0].t).toFixed(1)+" s"),Oa.classList.toggle("hidden",!i.length),Oa.style.color=yt.intent.urgent?"#ffb199":yt.open?"#aaffd1":"#ffe6aa";let s=yt.intent.risk;Oa.classList.toggle("lure-guide",!!hint&&i.includes(hint)&&!s&&!yt.yarnBombs.length);Oa.classList.toggle("lure-bound",battleWeave.locked&&!s);Oa.classList.toggle("risk",s),Oa.classList.toggle("urgent",yt.intent.urgent),Oa.style.setProperty("--ticker",Math.min(1,(yt.intent.left||0)/1.65)),showDuelAlert((s?"\u26A0  ":"")+i.join("\u3000\u2502\u3000"),yt.counter,battleWeave.ready()),writeHUD100(document.getElementById("counter-key"),battleWeave.ready()?(Vn?"返雷":"F 返雷"):(Vn?"":Je()?"F ":"Caps Lock ")+(n.parry?"\u77AC\u9632\u4E2D":n.guardCD?n.guardCD.toFixed(1)+"s":"\u77AC\u9632")),writeHUD100(document.getElementById("health-key"),n.drink&&!n.drinkBlue?n.drink.toFixed(1)+"s":(Vn?"":"G ")+"\u7D05 \xD7"+n.flasks),writeHUD100(document.getElementById("mana-key"),n.drink&&n.drinkBlue?n.drink.toFixed(1)+"s":(Vn?"":"B ")+"\u85CD \xD7"+n.blue);let r=Z.checkAimTarget(Me);alignSights(Z,Me,r);
 Yu.classList.toggle("knight-target",yt.phase===3);
 Yu.classList.toggle("aim-left",yt.phase===3&&parseFloat(Yu.style.left)>65);
@@ -24173,7 +24290,7 @@ else if(beam){
 g.hidden=held||!!Z.activeBeam||!p.lowTime;
 writeHUD100(g,g.hidden?"":p.low);
 g.classList.toggle("low",!Z.activeBeam&&!!p.lowTime);
-x.firstElementChild.style.transform="scaleX("+p.sp/p.maxSP+")",x.firstElementChild.style.backgroundColor=p.sp<30?"#e98b65":"#92de94",writeHUD100(document.getElementById("focus-info"),Vn?"":Z.focusPart<0?"Tab\u3000\u9396\u5B9A\u9B54\u738B":"\u9396\u5B9A "+Mm[Z.focusPart]+"\u3000T \u5207\u63DB\u3000Tab \u89E3\u9664");const braking=!!Wt.dash&&!Je();
+x.firstElementChild.style.transform="scaleX("+p.sp/p.maxSP+")",x.firstElementChild.style.backgroundColor=p.sp<30?"#e98b65":"#92de94",writeHUD100(document.getElementById("focus-info"),Vn?"":Z.focusPart<0?"Tab　鎖定魔王":"鎖定 "+Mm[Z.focusPart]+"　Tab 切換　L／中鍵 解除");const braking=!!Wt.dash&&!Je();
 const chargeBrake=!Je()&&(Wt.pika?Wt.special?.slot>=2&&!Wt.special.evolving:Wt.special?.slot===1);
 let y=braking?"急停":chargeBrake?"取消":p.stamina&&p.sp<30?"\u56DE\u5FA9\u4E2D":p.cooldown>0?p.cooldown.toFixed(1)+"s":Wt.pika?"殘影":Je()?"\u98C4\u79FB":"\u7FFB\u6EFE",b=document.getElementById("dodge-info");writeHUD100(b,Vn?y:"Shift  "+y),b.style.color=!braking&&!chargeBrake&&p.cooldown>0?"#9faabe":"#ffe1a1",Vn&&(writeHUD100(Vn.root.querySelector(".t-evade .tl"),y));let M=document.getElementById("ward-info");writeHUD100(M,Je()?(Vn?"":"Caps Lock ")+(p.broken?"\u9B06\u958B\u91CD\u555F":p.ward?"\u9632\u79A6\u4E2D":"\u8B77\u76FE")+" "+Math.ceil(p.charge)+"%":""),M.style.color=p.broken?"#ffab87":p.ward?"#bdffff":"#8fd9ff",Vn&&!Je()&&Vn.setShiftLabel(Z.hasActiveHook()),Z.hp<mm&&(Ov.style.opacity="1",setTimeout(()=>{Ov.style.opacity="0"},260)),mm=Z.hp;for(let E=0;E<Wt.list.length;E++){let S=Wt.list[E],_=vm[E],R=Wt.ammo[E]===0,D=R?S.reloadTime-Wt.reloadTimers[E]:Math.max(Wt.cooldowns[E],E===0?Wt.recovery:0),P=R?S.reloadTime:S.cooldown,k=D>0&&P>=1?(Math.ceil(D*10)/10).toFixed(1)+"s":_.action,z=D>0?Math.max(0,1-D/P):1,N=Wt.special;(N==null?void 0:N.slot)===E&&(z=Wt.pika?N.q:E===1?Math.min(1,N.time/1.15):(N.n+1)/6,k=Wt.pika?(N.slot>=3&&!N.held?(N.slot===4?"揮刀":"落雷"):Math.floor(N.q*100)+"%"):E===1?"":N.n+1+"/6");const X=m?.slot===E;_.el.classList.toggle("gathering",X);if(X){z=E===1?1:m.q;k=""}const moon=Wt.pika&&E===4,locked=moon&&!Wt.evolved;
  if(moon){
