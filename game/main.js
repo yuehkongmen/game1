@@ -6093,6 +6093,32 @@ function trimWallLens(hero,camera,at,follow=false){
    if(other)lifted.lerpVectors(from,lifted,Math.max(0,other.t-.005));
    eye.copy(lifted)
  }
+ // A wall can lift the eye above the player after the orbit has aimed
+ // from waist height. Reframe from the final eye on the display lens only.
+ if(follow&&hero.cam.follow.wallDuel>0)frameWallDuel(hero,camera,at)
+}
+function frameWallDuel(hero,camera,at){
+ const s=hero.cam.follow,eye=camera.position,b=hero.boss.root.position;
+ const sy=Math.sin(s.orbitYaw),cy=Math.cos(s.orbitYaw);
+ const x=eye.x-at.x,z=eye.z-at.z,rear=x*sy+z*cy;
+ const weight=s.wallDuel*(1-It.smoothstep(rear,1.45,3.25));
+ if(weight<=0)return;
+ // Look slightly across the shoulder. Measure both elevations along
+ // that heading so the player's roll and the knight share the frame.
+ const yaw=s.orbitYaw+Math.atan2(x*cy-z*sy,1.8+Math.max(0,rear));
+ const dx=Math.sin(yaw),dz=Math.cos(yaw);
+ const low=Math.atan2(at.y-.45-eye.y,Math.max(.3,x*dx+z*dz));
+ const high=Math.atan2(b.y+knightCrown-eye.y,Math.max(.75,(eye.x-b.x)*dx+(eye.z-b.z)*dz));
+ const pitch=It.lerp(low,high,.57);
+ const previous=camera.quaternion.clone();
+ camera.lookAt(new A(eye.x-dx,eye.y+Math.tan(pitch),eye.z-dz));
+ camera.quaternion.slerp(previous,1-weight);
+ // Allow just enough room on the first frame of a fast backwards dodge.
+ // The usual FOV limiter handles the rest of the transition.
+ if(camera.fov<62){
+   camera.fov=It.lerp(camera.fov,62,weight);
+   camera.updateProjectionMatrix()
+ }
 }
 function stepGiant(boss,dir,step){
  const p=boss.root.position,from=p.clone();
@@ -6180,6 +6206,7 @@ function frameCombat(hero,camera,at,lock,front,dt,shake){
     s.far=ease(s.far||0,seaEase((gap-4)/19),4);
   }else s.duel=0;
   const duel=s.duel*(1-seaEase(front*2))*(hero.dash?1-seaEase(Math.sin(Math.PI*hero.dash.k)*2):1);
+  s.wallDuel=knight&&lock?duel*mix:0;
   s.active=mix>.002||duel>.002;
   if(!s.active){s.orbitYaw=s.framedFov=null;s.cross=0;return}
   const aim=s.aim;
@@ -6275,6 +6302,10 @@ function frameCombat(hero,camera,at,lock,front,dt,shake){
   if(frame>0){
     const fit=360/Math.PI*Math.atan(Math.tan(Math.max(0,brow-feet)*.5)/(Ue?.53:.67));
     fov=It.lerp(fov,Math.min(80,Math.max(It.lerp(39-10*far,Ue?42:46,s.cross),fit)),frame);
+  }
+  if(s.wallDuel>0){
+    const room=(eye.x-at.x)*sy+(eye.z-at.z)*cy;
+    fov=It.lerp(fov,Math.max(fov,86),s.wallDuel*(1-It.smoothstep(room,1.45,3.25)));
   }
   const crown=Math.atan2(at.y+1.25-eye.y,distance);
   const half=Math.atan(Math.tan(fov*Math.PI/360)*(.56+.035*s.sky));
