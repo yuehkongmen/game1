@@ -1,23 +1,22 @@
 // 擬真場景 (realistic stage art). The original stages stay in main.js exactly as they were; this file adds a second,
 // physically based set of art on top and switches between the two at any time (settings, pause screen or the O key).
-//   first stage : 霧杉古殿, an original design (weathered cedar, flagstone, moonlight through an open roof). It reads the
+//   first stage : 霧杉古殿, an optional alternative and an original design (weathered cedar, flagstone, moonlight through an open roof). It reads the
 //                 stage's own collision boxes, so stairs, galleries, columns and walls stand exactly where they did.
 //   night city  : the same Taipei street model; its own shaders gain weathering, wet asphalt, believable window light and air.
 // Switching flips material.visible, never object.visible, so cutscenes and grapple ray tests are not disturbed.
 (function () {
 'use strict';
-const KEY = 'titanBoss.sceneArt';
+const KEY = 'titanBoss.sceneArt.'; // + hall | city, each stage remembers its own choice
 const params = new URLSearchParams(location.search);
-let on = (() => {
-  const q = params.get('scene');
-  if (q === 'original') return false;
-  if (q === 'real') return true;
-  try {
-    const saved = localStorage.getItem(KEY); if (saved) return saved === 'real';
-    // nothing chosen yet: the 流暢 preset starts on the lighter original art
-    return (params.get('quality') || localStorage.getItem('titanBoss.quality')) !== 'low';
-  } catch { return true; }
-})();
+// The hall opens in its original art; the night city opens refined, except on the 流暢 preset.
+const state = { hall: false, city: true };
+try { state.city = (params.get('quality') || localStorage.getItem('titanBoss.quality')) !== 'low'; } catch { /* private mode */ }
+for (const k in state) {
+  const q = params.get('scene'); let v = q === 'original' || q === 'real' ? q : null;
+  try { v ??= localStorage.getItem(KEY + k); } catch { /* private mode */ }
+  if (v) state[k] = v === 'real';
+}
+let waiting = null; // the current battle, kept so the second set of art can be built on first use
 let live = null; // art of the current battle
 
 // ------------------------------------------------------------------ deterministic random + tileable noise
@@ -713,7 +712,7 @@ function buildCity(ctx) {
     floor.onBeforeCompile = function (shader, renderer) { before.call(this, shader, renderer); shader.uniforms.uReal = cityReal; shader.uniforms.uStone = stone; shader.fragmentShader = edit(shader.fragmentShader, FLOOR_EDITS); };
     floor.customProgramCacheKey = function () { return key.call(this) + '-art'; }; floor.needsUpdate = true;
   }
-  return { root: null, mainStage: [], props: [], title: '台北夜城', apply(v) { cityReal.value = v ? 1 : 0; } };
+  return { root: null, mainStage: [], props: [], title: '擬真夜城', apply(v) { cityReal.value = v ? 1 : 0; } };
 }
 
 // ------------------------------------------------------------------ switch
@@ -723,9 +722,12 @@ function snapshot(ctx) {
   return { fog: scene.fog && [scene.fog.color.clone(), scene.fog.density], bg: scene.background, env: scene.environment, ei: scene.environmentIntensity,
     lights: all.map(o => ({ o, color: o.color.clone(), ground: o.groundColor && o.groundColor.clone(), intensity: o.intensity, pos: o.position.clone(), distance: o.distance })), L };
 }
+const kindOf = b => b.dataset.sceneKind || waiting?.kind || 'hall';
+function mark() { document.querySelectorAll('[data-scene-art]').forEach(b => { const v = (b.dataset.sceneArt === 'real') === state[kindOf(b)]; b.classList.toggle('active', v); b.setAttribute('aria-pressed', v); }); }
 function apply() {
-  document.querySelectorAll('[data-scene-art]').forEach(b => { const v = (b.dataset.sceneArt === 'real') === on; b.classList.toggle('active', v); b.setAttribute('aria-pressed', v); });
+  mark();
   const a = live; if (!a) return;
+  const on = state[a.kind];
   const { scene } = a.ctx, s = a.saved;
   for (const m of a.ctx.materials) m.visible = on;
   for (const m of a.oldMaterials) m.visible = !on;
@@ -751,56 +753,64 @@ function restore(scene, s) {
   for (const l of s.lights) { l.o.color.copy(l.color); if (l.ground) l.o.groundColor.copy(l.ground); l.o.intensity = l.intensity; l.o.position.copy(l.pos); }
 }
 function dispose() {
-  if (!live) return; const { ctx, art } = live; live = null;
+  waiting = null; if (!live) return; const { ctx, art } = live; live = null;
   for (const p of art.props) { p.o.geometry = p.old[0]; p.o.material = p.old[1]; }
   if (art.dispose) art.dispose();
   ctx.geometries.forEach(g => g.dispose()); ctx.materials.forEach(m => m.dispose()); ctx.textures.forEach(t => t.dispose()); if (ctx.env) ctx.env.dispose();
 }
+function build() {
+  if (live || !waiting) return !!live;
+  const { base, kind } = waiting, ctx = Object.assign({ materials: [], geometries: [], textures: [], time: { value: 0 } }, base);
+  try {
+    ctx.maps = textures(ctx.T, ctx.mobile);
+    const saved = snapshot(ctx), art = kind === 'hall' ? buildHall(ctx) : buildCity(ctx), old = new Set(), glows = [];
+    for (const o of art.mainStage) { if (o.isSprite) glows.push({ o, opacity: o.material.opacity, scale: o.scale.x, color: o.material.color.getHex() }); else if (o.isMesh && o.material) old.add(o.material); }
+    if (art.root && !ctx.world.stageNodes.includes(art.root)) ctx.world.stageNodes.push(art.root); // the sealed domain retires it with the rest
+    live = { ctx, art, kind, saved, oldMaterials: old, glows, bg: kind === 'hall' ? new ctx.T.Color(0x05070b) : null,
+      petal: ctx.world.petalField?.pts.material.opacity, ember: ctx.world.emberField?.pts.material.opacity };
+  } catch (e) { console.warn('擬真場景無法建立，改用原版', e); live = null; }
+  return !!live;
+}
 window.SceneArt = {
-  get on() { return on; },
+  get on() { return state[waiting?.kind || 'hall']; },
   mount(base) {
     dispose();
-    const kind = base.world.isHall ? 'hall' : base.world.isCity ? 'city' : null; if (!kind) return;
-    const ctx = Object.assign({ materials: [], geometries: [], textures: [], time: { value: 0 } }, base);
-    try {
-      ctx.maps = textures(ctx.T, ctx.mobile);
-      const saved = snapshot(ctx), art = kind === 'hall' ? buildHall(ctx) : buildCity(ctx), old = new Set(), glows = [];
-      for (const o of art.mainStage) { if (o.isSprite) glows.push({ o, opacity: o.material.opacity, scale: o.scale.x, color: o.material.color.getHex() }); else if (o.isMesh && o.material) old.add(o.material); }
-      live = { ctx, art, kind, saved, oldMaterials: old, glows, bg: kind === 'hall' ? new ctx.T.Color(0x05070b) : null,
-        petal: ctx.world.petalField?.pts.material.opacity, ember: ctx.world.emberField?.pts.material.opacity };
-      apply();
-    } catch (e) { console.warn('擬真場景無法建立，改用原版', e); live = null; }
+    const kind = base.world.isHall ? 'hall' : base.world.isCity ? 'city' : null;
+    waiting = kind && { base, kind };
+    // an original hall costs nothing extra: its second set is only built when someone asks for it
+    if (kind === 'city' || kind && state[kind]) build();
+    apply();
   },
-  tick(dt) { if (live) { live.ctx.time.value = (live.ctx.time.value + dt) % 4000; live.art.tick?.(dt); } },
-  // returns the new state, or null while a cutscene or the sealed domain owns the stage
-  set(v) {
-    if (live && live.ctx.world.inDomain) return null;
-    on = !!v; try { localStorage.setItem(KEY, on ? 'real' : 'original'); } catch { /* private mode */ }
-    apply(); return on;
+  tick(dt) { if (live) live.ctx.time.value = (live.ctx.time.value + dt) % 4000; },
+  // returns the new state, or null while the sealed domain owns the stage or the art could not be built
+  set(v, kind = waiting?.kind || 'hall') {
+    const here = waiting?.kind === kind;
+    if (here && waiting.base.world.inDomain) return null;
+    if (here && v && !build()) return null;
+    state[kind] = !!v; try { localStorage.setItem(KEY + kind, v ? 'real' : 'original'); } catch { /* private mode */ }
+    apply(); return state[kind];
   },
-  toggle() { return this.set(!on); },
+  toggle() { return this.set(!this.on); },
 };
 
 // ------------------------------------------------------------------ settings, pause menu and the O key
-const NOTE = '擬真版的第一場景是原創設計「霧杉古殿」，樓梯、迴廊與碰撞位置和原版相同。戰鬥中按 O 可即時對照。';
-function chips() {
-  return `<button type="button" class="map-chip" data-scene-art="original">原版</button><button type="button" class="map-chip" data-scene-art="real">擬真</button>`;
-}
+const chips = (kind, real) => ['original', 'real'].map(v => `<button type="button" class="map-chip" data-scene-art="${v}"${kind ? ` data-scene-kind="${kind}"` : ''}>${v === 'real' ? real : '原版'}</button>`).join('');
 const row = document.getElementById('map-row');
-if (row) row.insertAdjacentHTML('afterend', `<h3>場景建模</h3><div id="scene-art-row" class="pick">${chips()}</div><p id="scene-art-note">${NOTE}</p>`);
+if (row) row.insertAdjacentHTML('afterend', `<h3>無限城的場景</h3><div class="pick">${chips('hall', '霧杉古殿')}</div><h3>夜城的場景</h3><div class="pick">${chips('city', '擬真')}</div>
+  <p id="scene-art-note">「霧杉古殿」是另一個原創場景，樓梯、迴廊與碰撞位置和無限城相同。戰鬥中按 O 可即時切換。</p>`);
 const actions = document.querySelector('#pause-screen .end-actions');
-if (actions) actions.insertAdjacentHTML('beforebegin', `<div class="scene-art-pause" role="group" aria-label="場景建模"><span>場景建模</span>${chips()}</div>`);
+if (actions) actions.insertAdjacentHTML('beforebegin', `<div class="scene-art-pause" role="group" aria-label="場景"><span>場景</span>${chips('', '擬真')}</div>`);
 const css = document.createElement('style');
 css.textContent = '.scene-art-pause{display:flex;align-items:center;justify-content:center;gap:8px;margin:10px 0 2px;font-size:13px;color:#c9d3e6}.scene-art-pause .map-chip{padding:7px 16px}';
 document.head.appendChild(css);
-function change(v) {
-  const now = window.SceneArt.set(v), ctx = live && live.ctx;
-  if (ctx && ctx.toast) ctx.toast(now === null ? '目前的場面無法切換場景' : '場景建模：' + (now ? '擬真 · ' + live.art.title : '原版'));
+function change(v, kind) {
+  const here = waiting && (!kind || kind === waiting.kind), now = window.SceneArt.set(v, kind);
+  if (here && waiting.base.state() !== 'title') waiting.base.toast(now === null ? '目前無法切換場景' : '場景：' + (now ? live.art.title : '原版'));
 }
-document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-scene-art]'); if (b && (b.dataset.sceneArt === 'real') !== on) change(b.dataset.sceneArt === 'real'); });
+document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-scene-art]'); if (b && (b.dataset.sceneArt === 'real') !== state[kindOf(b)]) change(b.dataset.sceneArt === 'real', kindOf(b)); });
 window.addEventListener('keydown', e => {
   if (e.code !== 'KeyO' || e.repeat || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA)$/.test(e.target.tagName) && e.target.type !== 'range') return;
-  if (live && ['playing', 'paused'].includes(live.ctx.state())) change(!on);
+  if (waiting && ['playing', 'paused'].includes(waiting.base.state())) change(!window.SceneArt.on);
 });
 apply();
 })();
