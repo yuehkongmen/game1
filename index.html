@@ -407,7 +407,7 @@ body .modal-backdrop .end-actions:has(.tpe-back:not([hidden]))>button{padding:10
  function load(name,next){
    if(fatal)return;
    var node=document.createElement('script');
-   node.src='./game/'+name+'.js?v=canopy107';
+   node.src='./game/'+name+'.js?v=cedar108';
    node.onload=function(){if(!fatal)next()};
    node.onerror=function(){fail('FILE-'+name.toUpperCase(),'無法載入遊戲程式檔',netHint,false)};
    document.body.appendChild(node);
@@ -509,7 +509,7 @@ body .modal-backdrop .end-actions:has(.tpe-back:not([hidden]))>button{padding:10
    loadModels(function(){
      if(!window.titanData||Object.keys(window.titanData).length!==4){fail('DATA','模型資料不完整',netHint,false);return;}
      status('正在啟動遊戲引擎','第一次開啟需要準備 3D 材質與光影。',64,'ENGINE');
-     load('main',readyNow);
+     load('realism',function(){load('main',readyNow)});
    });
  });
 })();
